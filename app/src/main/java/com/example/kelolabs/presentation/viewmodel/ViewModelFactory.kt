@@ -1,0 +1,39 @@
+package com.example.kelolabs.presentation.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.example.kelolabs.KelolaBsApp
+
+class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory {
+
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        @Suppress("UNCHECKED_CAST")
+        return when {
+            modelClass.isAssignableFrom(NasabahViewModel::class.java) ->
+                NasabahViewModel(app.nasabahRepository) as T
+
+            modelClass.isAssignableFrom(KategoriViewModel::class.java) ->
+                KategoriViewModel(app.kategoriRepository) as T
+
+            modelClass.isAssignableFrom(SetoranViewModel::class.java) ->
+                SetoranViewModel(app.setoranManager) as T
+
+            modelClass.isAssignableFrom(PenjualanViewModel::class.java) ->
+                PenjualanViewModel(app.penjualanManager) as T
+
+            modelClass.isAssignableFrom(StokViewModel::class.java) ->
+                StokViewModel(app.laporanManager) as T
+
+            modelClass.isAssignableFrom(PembagianViewModel::class.java) ->
+                PembagianViewModel(app.pembagianManager) as T
+
+            modelClass.isAssignableFrom(LaporanViewModel::class.java) ->
+                LaporanViewModel(app.laporanManager) as T
+
+            modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
+                DashboardViewModel(app.laporanManager, app.pembagianManager) as T
+
+            else -> throw IllegalArgumentException("ViewModel tidak dikenal: ${modelClass.name}")
+        }
+    }
+}
