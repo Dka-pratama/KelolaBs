@@ -35,4 +35,45 @@ interface PembagianTahunanDao {
         WHERE id = :id
     """)
     suspend fun updateStatusBayar(id: Long, tanggal: Long)
+
+    @Query("""
+        UPDATE pembagian_tahunan
+        SET statusPembayaran = 'UNPAID', tanggalPembayaran = NULL
+        WHERE id = :id
+    """)
+    suspend fun updateStatusBelumBayar(id: Long)
+
+    @Query("SELECT * FROM pembagian_tahunan WHERE periodeId = :periodeId")
+    suspend fun getByPeriodeOnce(periodeId: Long): List<PembagianTahunanEntity>
+
+    @Query("""
+        SELECT p.status FROM periode_tahunan p
+        JOIN pembagian_tahunan b ON b.periodeId = p.id
+        WHERE b.id = :pembagianId
+    """)
+    suspend fun getPeriodeStatus(pembagianId: Long): String?
+
+    @Query("DELETE FROM pembagian_tahunan WHERE periodeId = :periodeId")
+    suspend fun hapusByPeriode(periodeId: Long)
+
+    // Ganti isi satu periode tanpa menyisakan baris ganda per nasabah.
+    // Status bayar dipertahankan hanya kalau nominalnya tidak berubah; kalau berubah,
+    // lunas lama tidak valid lagi sehingga baris kembali UNPAID.
+    @Transaction
+    suspend fun gantiPeriode(periodeId: Long, entities: List<PembagianTahunanEntity>) {
+        val lama = getByPeriodeOnce(periodeId).associateBy { it.nasabahId }
+        hapusByPeriode(periodeId)
+        insertAll(
+            entities.map { baru ->
+                lama[baru.nasabahId]
+                    ?.takeIf { it.jumlahDiterima == baru.jumlahDiterima }
+                    ?.let { a ->
+                        baru.copy(
+                            statusPembayaran = a.statusPembayaran,
+                            tanggalPembayaran = a.tanggalPembayaran
+                        )
+                    } ?: baru
+            }
+        )
+    }
 }

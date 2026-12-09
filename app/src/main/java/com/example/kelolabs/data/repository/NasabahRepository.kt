@@ -1,13 +1,27 @@
 package com.example.kelolabs.data.repository
 
+import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
+import com.example.kelolabs.data.local.dao.DetailSetoranDao
 import com.example.kelolabs.data.local.dao.NasabahDao
 import kotlinx.coroutines.flow.Flow
 
-class NasabahRepository(private val dao: NasabahDao) {
+class NasabahRepository(
+    private val dao: NasabahDao,
+    private val detailSetoranDao: DetailSetoranDao
+) {
 
     fun getAllNasabah(): Flow<List<NasabahEntity>> {
         return dao.getAllAktif()
+    }
+
+    // Untuk layar daftar: aktif di atas, nonaktif di bawah.
+    fun getSemuaNasabah(): Flow<List<NasabahEntity>> {
+        return dao.getAll()
+    }
+
+    fun getSetoranNasabah(id: Long): Flow<List<DetailSetoranDenganInfo>> {
+        return detailSetoranDao.getByNasabah(id)
     }
 
     fun cariNasabah(keyword: String): Flow<List<NasabahEntity>> {
@@ -16,6 +30,10 @@ class NasabahRepository(private val dao: NasabahDao) {
 
     suspend fun getNasabahById(id: Long): NasabahEntity {
         return dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
+    }
+
+    fun observeNasabah(id: Long): Flow<NasabahEntity?> {
+        return dao.observeById(id)
     }
 
     suspend fun tambahNasabah(
@@ -71,5 +89,10 @@ class NasabahRepository(private val dao: NasabahDao) {
     suspend fun nonaktifkanNasabah(id: Long) {
         dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
         dao.nonaktifkan(id)
+    }
+
+    suspend fun aktifkanNasabah(id: Long) {
+        dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
+        dao.aktifkan(id)
     }
 }

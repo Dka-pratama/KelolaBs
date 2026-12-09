@@ -108,6 +108,10 @@ class PenjualanManager(
         return penjualanRepo.getAllPenjualan()
     }
 
+    suspend fun batalkanPenjualan(id: Long) {
+        penjualanRepo.batalkanPenjualan(id)
+    }
+
     suspend fun getPenjualanById(id: Long): PenjualanDenganDetail {
         return penjualanRepo.getPenjualanById(id)
     }

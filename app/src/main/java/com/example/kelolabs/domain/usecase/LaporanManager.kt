@@ -11,9 +11,9 @@ class LaporanManager(
     private val laporanRepo: LaporanRepository
 ) {
 
-    // Laporan stok belum terjual
-    fun getLaporanStok(): Flow<List<DetailSetoranDenganInfo>> {
-        return laporanRepo.getLaporanStok()
+    // Semua setoran (untuk ringkasan dashboard)
+    fun getSemuaSetoran(): Flow<List<DetailSetoranDenganInfo>> {
+        return laporanRepo.getSemuaSetoran()
     }
 
     // Rekap berat per kategori

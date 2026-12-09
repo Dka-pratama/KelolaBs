@@ -39,7 +39,16 @@ interface PenjualanBsbDao {
     @Query("""
         SELECT SUM(totalPenjualan) FROM penjualan_bsb 
         WHERE status = 'COMPLETED'
-        AND strftime('%Y', datetime(tanggal / 1000, 'unixepoch')) = :tahun
+        AND strftime('%Y', datetime(tanggal / 1000, 'unixepoch', 'localtime')) = :tahun
     """)
     suspend fun getTotalPenjualanTahunan(tahun: String): Long?
+
+    // Tahun yang punya penjualan selesai — untuk pilihan tahun di layar pembagian.
+    @Query("""
+        SELECT DISTINCT strftime('%Y', datetime(tanggal / 1000, 'unixepoch', 'localtime'))
+        FROM penjualan_bsb
+        WHERE status = 'COMPLETED'
+        ORDER BY 1 DESC
+    """)
+    suspend fun getTahunPenjualan(): List<String>
 }

@@ -1,3 +1,4 @@
+
 package com.example.kelolabs.data.local.dao
 
 import androidx.room.Dao
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SesiSetoranDao {
+
     @Insert
     suspend fun insert(sesi: SesiSetoranEntity): Long
 
@@ -20,15 +22,13 @@ interface SesiSetoranDao {
     @Query("SELECT * FROM sesi_setoran ORDER BY tanggal DESC")
     fun getAll(): Flow<List<SesiSetoranEntity>>
 
-    @Query("SELECT * FROM sesi_setoran WHERE id = :id ORDER BY tanggal DESC")
-    fun getById(id: Long): SesiSetoranEntity?
+    @Query("SELECT * FROM sesi_setoran WHERE id = :id")
+    suspend fun getById(id: Long): SesiSetoranEntity?
 
     @Transaction
     @Query("SELECT * FROM sesi_setoran WHERE id = :id")
     suspend fun getSesiDenganDetail(id: Long): SesiDenganDetail?
 
     @Query("UPDATE sesi_setoran SET status = :status WHERE id = :id")
-    fun updateStatus(id: Long, status: String)
-
-
+    suspend fun updateStatus(id: Long, status: String)
 }

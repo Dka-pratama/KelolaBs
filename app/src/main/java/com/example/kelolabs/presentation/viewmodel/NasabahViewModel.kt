@@ -2,12 +2,19 @@ package com.example.kelolabs.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
 import com.example.kelolabs.data.repository.NasabahRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+data class NasabahDetailState(
+    val setoran: List<DetailSetoranDenganInfo> = emptyList(),
+    val totalBeratGram: Long = 0
+)
 
 class NasabahViewModel(
     private val repository: NasabahRepository
@@ -20,6 +27,12 @@ class NasabahViewModel(
 
     private val _selectedNasabah = MutableStateFlow<NasabahEntity?>(null)
     val selectedNasabah: StateFlow<NasabahEntity?> = _selectedNasabah.asStateFlow()
+
+    private val _detail = MutableStateFlow(NasabahDetailState())
+    val detail: StateFlow<NasabahDetailState> = _detail.asStateFlow()
+
+    private var detailJob: Job? = null
+    private var nasabahJob: Job? = null
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -40,7 +53,7 @@ class NasabahViewModel(
 
     private fun loadNasabah() {
         viewModelScope.launch {
-            repository.getAllNasabah().collect { list ->
+            repository.getSemuaNasabah().collect { list ->
                 _nasabahList.value = list
             }
         }
@@ -50,7 +63,7 @@ class NasabahViewModel(
         _searchQuery.value = keyword
         viewModelScope.launch {
             if (keyword.isBlank()) {
-                repository.getAllNasabah().collect { _nasabahList.value = it }
+                repository.getSemuaNasabah().collect { _nasabahList.value = it }
             } else {
                 repository.cariNasabah(keyword).collect { _nasabahList.value = it }
             }
@@ -58,8 +71,18 @@ class NasabahViewModel(
     }
 
     fun pilihNasabah(id: Long) {
-        viewModelScope.launch {
-            _selectedNasabah.value = repository.getNasabahById(id)
+        nasabahJob?.cancel()
+        nasabahJob = viewModelScope.launch {
+            repository.observeNasabah(id).collect { _selectedNasabah.value = it }
+        }
+        detailJob?.cancel()
+        detailJob = viewModelScope.launch {
+            repository.getSetoranNasabah(id).collect { setoran ->
+                _detail.value = NasabahDetailState(
+                    setoran = setoran,
+                    totalBeratGram = setoran.sumOf { it.detail.beratGram }
+                )
+            }
         }
     }
 
@@ -119,6 +142,17 @@ class NasabahViewModel(
                 _error.value = e.message
             } finally {
                 _isLoading.value = false
+            }
+        }
+    }
+
+    fun aktifkanNasabah(id: Long) {
+        viewModelScope.launch {
+            try {
+                repository.aktifkanNasabah(id)
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
             }
         }
     }

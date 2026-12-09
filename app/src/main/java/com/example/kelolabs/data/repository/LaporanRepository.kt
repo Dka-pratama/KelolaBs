@@ -16,8 +16,8 @@ class LaporanRepository(
     private val alokasiDao: AlokasiPenjualanDao,
     private val pembagianDao: PembagianTahunanDao
 ) {
-    fun getLaporanStok(): Flow<List<DetailSetoranDenganInfo>> {
-        return detailSetoranDao.getStokAvailable()
+    fun getSemuaSetoran(): Flow<List<DetailSetoranDenganInfo>> {
+        return detailSetoranDao.getAllDenganInfo()
     }
 
     fun getRekapBeratKategori(): Flow<List<RekapBeratKategori>> {

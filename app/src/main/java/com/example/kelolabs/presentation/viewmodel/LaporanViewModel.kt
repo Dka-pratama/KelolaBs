@@ -19,8 +19,8 @@ class LaporanViewModel(
     private val _laporanPenjualan = MutableStateFlow<List<PenjualanDenganDetail>>(emptyList())
     val laporanPenjualan: StateFlow<List<PenjualanDenganDetail>> = _laporanPenjualan.asStateFlow()
 
-    private val _laporanStok = MutableStateFlow<List<DetailSetoranDenganInfo>>(emptyList())
-    val laporanStok: StateFlow<List<DetailSetoranDenganInfo>> = _laporanStok.asStateFlow()
+    private val _laporanSetoran = MutableStateFlow<List<DetailSetoranDenganInfo>>(emptyList())
+    val laporanSetoran: StateFlow<List<DetailSetoranDenganInfo>> = _laporanSetoran.asStateFlow()
 
     private val _laporanNasabah = MutableStateFlow<List<DetailSetoranDenganInfo>>(emptyList())
     val laporanNasabah: StateFlow<List<DetailSetoranDenganInfo>> = _laporanNasabah.asStateFlow()
@@ -39,7 +39,7 @@ class LaporanViewModel(
 
     init {
         loadPenjualan()
-        loadStok()
+        loadSetoran()
     }
 
     private fun loadPenjualan() {
@@ -50,16 +50,15 @@ class LaporanViewModel(
         }
     }
 
-    private fun loadStok() {
+    private fun loadSetoran() {
         viewModelScope.launch {
-            manager.getLaporanStok().collect {
-                _laporanStok.value = it
+            manager.getSemuaSetoran().collect {
+                _laporanSetoran.value = it
             }
         }
     }
 
-    fun loadLaporanNasabah(nasabahId: Long) {
-        viewModelScope.launch {
+    fun loadLaporanNasabah(nasabahId: Long) {        viewModelScope.launch {
             manager.getLaporanNasabah(nasabahId).collect {
                 _laporanNasabah.value = it
             }

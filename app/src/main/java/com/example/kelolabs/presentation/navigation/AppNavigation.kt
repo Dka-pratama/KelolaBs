@@ -1,9 +1,19 @@
 
 package com.example.kelolabs.presentation.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -24,10 +34,16 @@ import com.example.kelolabs.presentation.screens.nasabah.NasabahDetailScreen
 import com.example.kelolabs.presentation.screens.kategori.KategoriScreen
 import com.example.kelolabs.presentation.screens.setoran.SetoranScreen
 import com.example.kelolabs.presentation.screens.setoran.SetoranFormScreen
+import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranScreen
+import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranDetailScreen
+import com.example.kelolabs.presentation.screens.penjualan.DetailPenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.PenjualanScreen
-import com.example.kelolabs.presentation.screens.stok.StokScreen
+import com.example.kelolabs.presentation.screens.penjualan.RiwayatPenjualanScreen
 import com.example.kelolabs.presentation.screens.pembagian.PembagianScreen
+import com.example.kelolabs.presentation.screens.pembagian.LaporanPembagianScreen
 import com.example.kelolabs.presentation.screens.laporan.LaporanScreen
+import com.example.kelolabs.presentation.screens.more_menu.MoreMenuScreen
+import com.example.kelolabs.presentation.screens.pengaturan.PengaturanScreen
 
 import com.example.kelolabs.presentation.viewmodel.ViewModelFactory
 
@@ -39,11 +55,18 @@ object Routes {
     const val NASABAH_DETAIL = "nasabah_detail/{nasabahId}"
     const val KATEGORI = "kategori"
     const val SETORAN = "setoran"
-    const val SETORAN_FORM = "setoran_form/{sesiId}"
+    const val SETORAN_FORM = "setoran_form"
+    const val SETORAN_FORM_EDIT = "setoran_form/{sesiId}/{nasabahId}"
+    const val SETORAN_RIWAYAT = "setoran_riwayat"
+    const val SETORAN_RIWAYAT_DETAIL = "setoran_riwayat/{tanggal}"
     const val PENJUALAN = "penjualan"
-    const val STOK = "stok"
+    const val PENJUALAN_RIWAYAT = "penjualan_riwayat"
+    const val PENJUALAN_RIWAYAT_DETAIL = "penjualan_riwayat/{penjualanId}"
     const val PEMBAGIAN = "pembagian"
+    const val LAPORAN_PEMBAGIAN = "laporan_pembagian"
     const val LAPORAN = "laporan"
+    const val LAINNYA = "lainnya"
+    const val PENGATURAN = "pengaturan"
 }
 
 @Composable
@@ -57,7 +80,7 @@ fun AppNavigation(factory: ViewModelFactory) {
         Routes.DASHBOARD,
         Routes.NASABAH_LIST,
         Routes.SETORAN,
-        Routes.LAPORAN
+        Routes.LAINNYA
     )
 
     Scaffold(
@@ -82,9 +105,13 @@ fun AppNavigation(factory: ViewModelFactory) {
         NavHost(
             navController = navController,
             startDestination = Routes.DASHBOARD,
-            modifier = Modifier.padding(paddingValues)
+            modifier = Modifier.padding(paddingValues),
+            enterTransition = { masukSharedAxis() },
+            exitTransition = { keluarSharedAxis() },
+            popEnterTransition = { masukSharedAxis(mundur = true) },
+            popExitTransition = { keluarSharedAxis(mundur = true) }
         ) {
-            composable(Routes.DASHBOARD) { entry ->
+            tabTujuan(Routes.DASHBOARD) { entry ->
                 DashboardScreen(
                     navController = navController,
                     viewModel = viewModel(
@@ -94,7 +121,7 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
-            composable(Routes.NASABAH_LIST) { entry ->
+            tabTujuan(Routes.NASABAH_LIST) { entry ->
                 NasabahListScreen(
                     navController = navController,
                     viewModel = viewModel(
@@ -155,7 +182,7 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
-            composable(Routes.SETORAN) { entry ->
+            tabTujuan(Routes.SETORAN) { entry ->
                 SetoranScreen(
                     navController = navController,
                     viewModel = viewModel(
@@ -166,13 +193,8 @@ fun AppNavigation(factory: ViewModelFactory) {
             }
 
             composable(Routes.SETORAN_FORM) { entry ->
-                val sesiId = entry.arguments
-                    ?.getString("sesiId")
-                    ?.toLongOrNull()
-
                 SetoranFormScreen(
                     navController = navController,
-                    sesiId = sesiId,
                     setoranViewModel = viewModel(
                         viewModelStoreOwner = entry,
                         factory = factory
@@ -182,6 +204,47 @@ fun AppNavigation(factory: ViewModelFactory) {
                         factory = factory
                     ),
                     kategoriViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.SETORAN_FORM_EDIT) { entry ->
+                SetoranFormScreen(
+                    navController = navController,
+                    sesiId = entry.arguments?.getString("sesiId")?.toLongOrNull(),
+                    nasabahId = entry.arguments?.getString("nasabahId")?.toLongOrNull(),
+                    setoranViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    ),
+                    nasabahViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    ),
+                    kategoriViewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.SETORAN_RIWAYAT) { entry ->
+                RiwayatSetoranScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.SETORAN_RIWAYAT_DETAIL) { entry ->
+                RiwayatSetoranDetailScreen(
+                    navController = navController,
+                    tanggal = entry.arguments?.getString("tanggal")?.toLongOrNull(),
+                    viewModel = viewModel(
                         viewModelStoreOwner = entry,
                         factory = factory
                     )
@@ -198,9 +261,20 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
-            composable(Routes.STOK) { entry ->
-                StokScreen(
+            composable(Routes.PENJUALAN_RIWAYAT) { entry ->
+                RiwayatPenjualanScreen(
                     navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.PENJUALAN_RIWAYAT_DETAIL) { entry ->
+                DetailPenjualanScreen(
+                    navController = navController,
+                    penjualanId = entry.arguments?.getString("penjualanId")?.toLongOrNull(),
                     viewModel = viewModel(
                         viewModelStoreOwner = entry,
                         factory = factory
@@ -210,6 +284,30 @@ fun AppNavigation(factory: ViewModelFactory) {
 
             composable(Routes.PEMBAGIAN) { entry ->
                 PembagianScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.LAPORAN_PEMBAGIAN) { entry ->
+                LaporanPembagianScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            tabTujuan(Routes.LAINNYA) {
+                MoreMenuScreen(navController = navController)
+            }
+
+            composable(Routes.PENGATURAN) { entry ->
+                PengaturanScreen(
                     navController = navController,
                     viewModel = viewModel(
                         viewModelStoreOwner = entry,
@@ -243,6 +341,78 @@ fun NavHostController.navigateToNasabahEdit(nasabahId: Long) {
     navigate("nasabah_form/$nasabahId")
 }
 
-fun NavHostController.navigateToSetoranForm(sesiId: Long) {
-    navigate("setoran_form/$sesiId")
+fun NavHostController.navigateToSetoranForm() {
+    navigate(Routes.SETORAN_FORM)
+}
+
+fun NavHostController.navigateToSetoranEdit(sesiId: Long, nasabahId: Long) {
+    navigate("setoran_form/$sesiId/$nasabahId")
+}
+
+fun NavHostController.navigateToSetoranRiwayat() {
+    navigate(Routes.SETORAN_RIWAYAT)
+}
+
+fun NavHostController.navigateToSetoranRiwayatDetail(tanggal: Long) {
+    navigate("setoran_riwayat/$tanggal")
+}
+
+fun NavHostController.navigateToPenjualanDetail(penjualanId: Long) {
+    navigate("penjualan_riwayat/$penjualanId")
+}
+
+private const val DURASI_TRANSISI = 300
+private const val GESER_SHARED_AXIS = 8
+
+// Urutan tab menentukan arah geser kiri/kanan.
+private fun urutanTab(route: String?): Int = when (route) {
+    Routes.DASHBOARD -> 0
+    Routes.NASABAH_LIST -> 1
+    Routes.SETORAN -> 2
+    Routes.LAINNYA -> 3
+    else -> -1
+}
+
+// Detail / menu lanjutan: Shared Axis X — geser sedikit + fade.
+private fun masukSharedAxis(mundur: Boolean = false): EnterTransition =
+    slideInHorizontally(animationSpec = tween(DURASI_TRANSISI)) { lebar ->
+        if (mundur) -lebar / GESER_SHARED_AXIS else lebar / GESER_SHARED_AXIS
+    } + fadeIn(animationSpec = tween(DURASI_TRANSISI, delayMillis = 60))
+
+private fun keluarSharedAxis(mundur: Boolean = false): ExitTransition =
+    slideOutHorizontally(animationSpec = tween(DURASI_TRANSISI)) { lebar ->
+        if (mundur) lebar / GESER_SHARED_AXIS else -lebar / GESER_SHARED_AXIS
+    } + fadeOut(animationSpec = tween(DURASI_TRANSISI / 2))
+
+// Antar tab: geser penuh ke arah tab tujuan + fade.
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.masukTab(): EnterTransition {
+    if (urutanTab(initialState.destination.route) < 0) return masukSharedAxis()
+    val maju = urutanTab(targetState.destination.route) >= urutanTab(initialState.destination.route)
+    return slideInHorizontally(animationSpec = tween(DURASI_TRANSISI)) { lebar ->
+        if (maju) lebar else -lebar
+    } + fadeIn(animationSpec = tween(DURASI_TRANSISI))
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.keluarTab(): ExitTransition {
+    if (urutanTab(targetState.destination.route) < 0) return keluarSharedAxis()
+    val maju = urutanTab(targetState.destination.route) >= urutanTab(initialState.destination.route)
+    return slideOutHorizontally(animationSpec = tween(DURASI_TRANSISI)) { lebar ->
+        if (maju) -lebar else lebar
+    } + fadeOut(animationSpec = tween(DURASI_TRANSISI))
+}
+
+// Tab bawah memakai geser antar tab; saat masuk/keluar detail tetap Shared Axis.
+private fun NavGraphBuilder.tabTujuan(
+    route: String,
+    content: @Composable (NavBackStackEntry) -> Unit
+) {
+    composable(
+        route = route,
+        enterTransition = { masukTab() },
+        exitTransition = { keluarTab() },
+        popEnterTransition = { masukSharedAxis(mundur = true) },
+        popExitTransition = { keluarSharedAxis(mundur = true) }
+    ) { entry ->
+        content(entry)
+    }
 }

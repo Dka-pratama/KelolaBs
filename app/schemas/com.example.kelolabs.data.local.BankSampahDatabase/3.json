@@ -1,0 +1,759 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "1318798ee12e0f381056b19453107dd0",
+    "entities": [
+      {
+        "tableName": "nasabah",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nama` TEXT NOT NULL, `nik` INTEGER, `dtks` INTEGER NOT NULL, `rt` INTEGER NOT NULL, `rw` INTEGER NOT NULL, `alamat` TEXT, `noHp` TEXT, `createdAt` INTEGER NOT NULL, `isActive` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nama",
+            "columnName": "nama",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nik",
+            "columnName": "nik",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dtks",
+            "columnName": "dtks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rt",
+            "columnName": "rt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rw",
+            "columnName": "rw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alamat",
+            "columnName": "alamat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "noHp",
+            "columnName": "noHp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "isActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "kategori_sampah",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `namaKategori` TEXT NOT NULL, `hargaPerKg` INTEGER NOT NULL, `satuan` TEXT NOT NULL, `isActive` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaKategori",
+            "columnName": "namaKategori",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hargaPerKg",
+            "columnName": "hargaPerKg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "satuan",
+            "columnName": "satuan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "isActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "sesi_setoran",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tanggal` INTEGER NOT NULL, `catatan` TEXT, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catatan",
+            "columnName": "catatan",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "detail_setoran",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sesiId` INTEGER NOT NULL, `nasabahId` INTEGER NOT NULL, `kategoriId` INTEGER NOT NULL, `beratGram` INTEGER NOT NULL, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`sesiId`) REFERENCES `sesi_setoran`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`nasabahId`) REFERENCES `nasabah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`kategoriId`) REFERENCES `kategori_sampah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sesiId",
+            "columnName": "sesiId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nasabahId",
+            "columnName": "nasabahId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kategoriId",
+            "columnName": "kategoriId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "beratGram",
+            "columnName": "beratGram",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_detail_setoran_sesiId",
+            "unique": false,
+            "columnNames": [
+              "sesiId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_detail_setoran_sesiId` ON `${TABLE_NAME}` (`sesiId`)"
+          },
+          {
+            "name": "index_detail_setoran_nasabahId",
+            "unique": false,
+            "columnNames": [
+              "nasabahId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_detail_setoran_nasabahId` ON `${TABLE_NAME}` (`nasabahId`)"
+          },
+          {
+            "name": "index_detail_setoran_kategoriId",
+            "unique": false,
+            "columnNames": [
+              "kategoriId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_detail_setoran_kategoriId` ON `${TABLE_NAME}` (`kategoriId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sesi_setoran",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sesiId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "nasabah",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "nasabahId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "kategori_sampah",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "kategoriId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "penjualan_bsb",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tanggal` INTEGER NOT NULL, `nomorTransaksi` TEXT NOT NULL, `catatan` TEXT, `totalPenjualan` INTEGER NOT NULL, `status` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggal",
+            "columnName": "tanggal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nomorTransaksi",
+            "columnName": "nomorTransaksi",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catatan",
+            "columnName": "catatan",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "totalPenjualan",
+            "columnName": "totalPenjualan",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "detail_penjualan_bsb",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `penjualanId` INTEGER NOT NULL, `kategoriId` INTEGER NOT NULL, `namaKategoriSnapshot` TEXT NOT NULL, `totalBerat` INTEGER NOT NULL, `hargaPerKg` INTEGER NOT NULL, `subtotal` INTEGER NOT NULL, FOREIGN KEY(`penjualanId`) REFERENCES `penjualan_bsb`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`kategoriId`) REFERENCES `kategori_sampah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "penjualanId",
+            "columnName": "penjualanId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kategoriId",
+            "columnName": "kategoriId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaKategoriSnapshot",
+            "columnName": "namaKategoriSnapshot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalBerat",
+            "columnName": "totalBerat",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hargaPerKg",
+            "columnName": "hargaPerKg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subtotal",
+            "columnName": "subtotal",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_detail_penjualan_bsb_penjualanId",
+            "unique": false,
+            "columnNames": [
+              "penjualanId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_detail_penjualan_bsb_penjualanId` ON `${TABLE_NAME}` (`penjualanId`)"
+          },
+          {
+            "name": "index_detail_penjualan_bsb_kategoriId",
+            "unique": false,
+            "columnNames": [
+              "kategoriId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_detail_penjualan_bsb_kategoriId` ON `${TABLE_NAME}` (`kategoriId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "penjualan_bsb",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "penjualanId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "kategori_sampah",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "kategoriId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "alokasi_penjualan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `detailPenjualanId` INTEGER NOT NULL, `detailSetoranId` INTEGER NOT NULL, `nasabahId` INTEGER NOT NULL, `berat` INTEGER NOT NULL, `nilaiRupiah` INTEGER NOT NULL, FOREIGN KEY(`detailPenjualanId`) REFERENCES `detail_penjualan_bsb`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`detailSetoranId`) REFERENCES `detail_setoran`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`nasabahId`) REFERENCES `nasabah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detailPenjualanId",
+            "columnName": "detailPenjualanId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detailSetoranId",
+            "columnName": "detailSetoranId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nasabahId",
+            "columnName": "nasabahId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "berat",
+            "columnName": "berat",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nilaiRupiah",
+            "columnName": "nilaiRupiah",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alokasi_penjualan_detailPenjualanId",
+            "unique": false,
+            "columnNames": [
+              "detailPenjualanId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alokasi_penjualan_detailPenjualanId` ON `${TABLE_NAME}` (`detailPenjualanId`)"
+          },
+          {
+            "name": "index_alokasi_penjualan_detailSetoranId",
+            "unique": false,
+            "columnNames": [
+              "detailSetoranId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alokasi_penjualan_detailSetoranId` ON `${TABLE_NAME}` (`detailSetoranId`)"
+          },
+          {
+            "name": "index_alokasi_penjualan_nasabahId",
+            "unique": false,
+            "columnNames": [
+              "nasabahId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alokasi_penjualan_nasabahId` ON `${TABLE_NAME}` (`nasabahId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "detail_penjualan_bsb",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "detailPenjualanId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "detail_setoran",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "detailSetoranId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "nasabah",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "nasabahId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "periode_tahunan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tahun` INTEGER NOT NULL, `totalGross` INTEGER NOT NULL, `bagianPengelola` INTEGER NOT NULL, `bagianNasabah` INTEGER NOT NULL, `status` TEXT NOT NULL, `tanggalPenutupan` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tahun",
+            "columnName": "tahun",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalGross",
+            "columnName": "totalGross",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bagianPengelola",
+            "columnName": "bagianPengelola",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bagianNasabah",
+            "columnName": "bagianNasabah",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggalPenutupan",
+            "columnName": "tanggalPenutupan",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "pembagian_tahunan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `periodeId` INTEGER NOT NULL, `nasabahId` INTEGER NOT NULL, `totalKontribusi` INTEGER NOT NULL, `jumlahDiterima` INTEGER NOT NULL, `statusPembayaran` TEXT NOT NULL, `tanggalPembayaran` INTEGER, FOREIGN KEY(`periodeId`) REFERENCES `periode_tahunan`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`nasabahId`) REFERENCES `nasabah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "periodeId",
+            "columnName": "periodeId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nasabahId",
+            "columnName": "nasabahId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalKontribusi",
+            "columnName": "totalKontribusi",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jumlahDiterima",
+            "columnName": "jumlahDiterima",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statusPembayaran",
+            "columnName": "statusPembayaran",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tanggalPembayaran",
+            "columnName": "tanggalPembayaran",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pembagian_tahunan_periodeId",
+            "unique": false,
+            "columnNames": [
+              "periodeId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pembagian_tahunan_periodeId` ON `${TABLE_NAME}` (`periodeId`)"
+          },
+          {
+            "name": "index_pembagian_tahunan_nasabahId",
+            "unique": false,
+            "columnNames": [
+              "nasabahId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pembagian_tahunan_nasabahId` ON `${TABLE_NAME}` (`nasabahId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "periode_tahunan",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "periodeId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "nasabah",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "nasabahId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "pengaturan",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `namaBankSampah` TEXT NOT NULL, `alamat` TEXT, `namaPengelola` TEXT, `noHp` TEXT, `persentasePengelola` INTEGER NOT NULL, `themeMode` TEXT NOT NULL DEFAULT 'SISTEM', `lastBackupAt` INTEGER, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "namaBankSampah",
+            "columnName": "namaBankSampah",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alamat",
+            "columnName": "alamat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "namaPengelola",
+            "columnName": "namaPengelola",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "noHp",
+            "columnName": "noHp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "persentasePengelola",
+            "columnName": "persentasePengelola",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "themeMode",
+            "columnName": "themeMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'SISTEM'"
+          },
+          {
+            "fieldPath": "lastBackupAt",
+            "columnName": "lastBackupAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1318798ee12e0f381056b19453107dd0')"
+    ]
+  }
+}

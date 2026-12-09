@@ -37,6 +37,17 @@ class KategoriViewModel(
         }
     }
 
+    fun ubahKategori(id: Long, nama: String) {
+        viewModelScope.launch {
+            try {
+                repository.ubahKategori(id, nama)
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            }
+        }
+    }
+
     fun nonaktifkanKategori(id: Long) {
         viewModelScope.launch {
             try {

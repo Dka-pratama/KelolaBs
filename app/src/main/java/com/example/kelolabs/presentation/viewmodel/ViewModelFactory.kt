@@ -21,9 +21,6 @@ class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory
             modelClass.isAssignableFrom(PenjualanViewModel::class.java) ->
                 PenjualanViewModel(app.penjualanManager) as T
 
-            modelClass.isAssignableFrom(StokViewModel::class.java) ->
-                StokViewModel(app.laporanManager) as T
-
             modelClass.isAssignableFrom(PembagianViewModel::class.java) ->
                 PembagianViewModel(app.pembagianManager) as T
 
@@ -31,7 +28,17 @@ class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory
                 LaporanViewModel(app.laporanManager) as T
 
             modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
-                DashboardViewModel(app.laporanManager, app.pembagianManager) as T
+                DashboardViewModel(
+                    app.laporanManager,
+                    app.pembagianManager,
+                    app.nasabahRepository
+                ) as T
+
+            modelClass.isAssignableFrom(PengaturanViewModel::class.java) ->
+                PengaturanViewModel(
+                    app.pengaturanRepository,
+                    app.backupManager
+                ) as T
 
             else -> throw IllegalArgumentException("ViewModel tidak dikenal: ${modelClass.name}")
         }

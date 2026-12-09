@@ -6,6 +6,7 @@ import com.example.kelolabs.data.entity.PembagianDenganNasabah
 import com.example.kelolabs.data.entity.PeriodeTahunanEntity
 import com.example.kelolabs.domain.usecase.PembagianManager
 import com.example.kelolabs.domain.usecase.PreviewPembagian
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,8 +26,14 @@ class PembagianViewModel(
     private val _preview = MutableStateFlow<PreviewPembagian?>(null)
     val preview: StateFlow<PreviewPembagian?> = _preview.asStateFlow()
 
+    private val _jumlahNasabah = MutableStateFlow(0)
+    val jumlahNasabah: StateFlow<Int> = _jumlahNasabah.asStateFlow()
+
     private val _tahunDipilih = MutableStateFlow(Calendar.getInstance().get(Calendar.YEAR))
     val tahunDipilih: StateFlow<Int> = _tahunDipilih.asStateFlow()
+
+    private val _tahunPenjualan = MutableStateFlow<List<Int>>(emptyList())
+    val tahunPenjualan: StateFlow<List<Int>> = _tahunPenjualan.asStateFlow()
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -39,6 +46,14 @@ class PembagianViewModel(
 
     init {
         loadPeriode()
+        muatTahunPenjualan()
+    }
+
+    private fun muatTahunPenjualan() {
+        viewModelScope.launch {
+            _tahunPenjualan.value = runCatching { manager.getTahunPenjualan() }
+                .getOrDefault(emptyList())
+        }
     }
 
     private fun loadPeriode() {
@@ -49,28 +64,39 @@ class PembagianViewModel(
         }
     }
 
+    private var pembagianJob: Job? = null
+
     fun pilihTahun(tahun: Int) {
         _tahunDipilih.value = tahun
     }
 
-    fun loadPembagian(periodeId: Long) {
-        viewModelScope.launch {
-            manager.getPembagianByPeriode(periodeId).collect {
-                _pembagianList.value = it
-            }
-        }
-    }
-
-    fun previewPembagian() {
+    // Muat ringkasan tahun + daftar pembagian yang sudah tersimpan.
+    fun muatTahun() {
+        val tahun = _tahunDipilih.value
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                _preview.value = manager.previewPembagian(_tahunDipilih.value)
+                _preview.value = manager.previewPembagian(tahun)
+                _jumlahNasabah.value = manager.jumlahNasabahAktif()
                 _error.value = null
             } catch (e: Exception) {
+                _preview.value = null
                 _error.value = e.message
             } finally {
                 _isLoading.value = false
+            }
+
+            val periode = manager.getPeriodeByTahun(tahun)
+            if (periode == null) {
+                pembagianJob?.cancel()
+                _pembagianList.value = emptyList()
+            } else {
+                pembagianJob?.cancel()
+                pembagianJob = viewModelScope.launch {
+                    manager.getPembagianByPeriode(periode.id).collect {
+                        _pembagianList.value = it
+                    }
+                }
             }
         }
     }
@@ -87,6 +113,7 @@ class PembagianViewModel(
             } finally {
                 _isLoading.value = false
             }
+            muatTahun()
         }
     }
 
@@ -109,6 +136,20 @@ class PembagianViewModel(
             _isLoading.value = true
             try {
                 manager.catatPembayaran(pembagianId)
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun batalkanPembayaran(pembagianId: Long) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                manager.batalkanPembayaran(pembagianId)
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message

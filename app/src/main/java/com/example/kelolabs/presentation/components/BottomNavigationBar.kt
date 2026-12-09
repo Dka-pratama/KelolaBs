@@ -20,7 +20,7 @@ fun BottomNavigationBar(
 ) {
     val items = listOf(
         BottomNavItem(
-            "Beranda", "dashboard", Icons.Default.Home
+            "Dashboard", "dashboard", Icons.Default.Dashboard
         ),
         BottomNavItem(
             "Nasabah", "nasabah_list", Icons.Default.People
@@ -29,7 +29,7 @@ fun BottomNavigationBar(
             "Setoran", "setoran", Icons.Default.Recycling
         ),
         BottomNavItem(
-            "Laporan", "laporan", Icons.Default.Assessment
+            "Lainnya", "lainnya", Icons.Default.GridOn
         )
     )
 

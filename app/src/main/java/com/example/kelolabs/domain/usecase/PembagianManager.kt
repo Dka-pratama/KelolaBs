@@ -3,10 +3,12 @@ package com.example.kelolabs.domain.usecase
 import com.example.kelolabs.data.entity.PembagianDenganNasabah
 import com.example.kelolabs.data.entity.PeriodeTahunanEntity
 import com.example.kelolabs.data.repository.PembagianRepository
+import com.example.kelolabs.data.repository.PengaturanRepository
 import kotlinx.coroutines.flow.Flow
 
 class PembagianManager(
-    private val pembagianRepo: PembagianRepository
+    private val pembagianRepo: PembagianRepository,
+    private val pengaturanRepo: PengaturanRepository
 ) {
 
     fun getAllPeriode(): Flow<List<PeriodeTahunanEntity>> {
@@ -29,18 +31,17 @@ class PembagianManager(
     suspend fun previewPembagian(tahun: Int): PreviewPembagian {
         val tahunStr = tahun.toString()
         val totalGross = pembagianRepo.getTotalPenjualanTahunan(tahunStr)
+        val persenPengelola = pengaturanRepo.get().persentasePengelola
 
-        if (totalGross == 0L)
-            throw Exception("Tidak ada penjualan di tahun $tahun")
-
-        val bagianPengelola = totalGross * 2 / 100
+        val bagianPengelola = totalGross * persenPengelola / 100
         val bagianNasabah = totalGross - bagianPengelola
 
         return PreviewPembagian(
             tahun = tahun,
             totalGross = totalGross,
             bagianPengelola = bagianPengelola,
-            bagianNasabah = bagianNasabah
+            bagianNasabah = bagianNasabah,
+            persenPengelola = persenPengelola
         )
     }
 
@@ -51,7 +52,8 @@ class PembagianManager(
         if (existing?.status == "CLOSED")
             throw Exception("Periode $tahun sudah ditutup, tidak bisa dihitung ulang")
 
-        pembagianRepo.hitungDanSimpanPembagian(tahun)
+        val persen = pengaturanRepo.get().persentasePengelola
+        pembagianRepo.hitungDanSimpanPembagian(tahun, persen)
     }
 
     // Tutup periode — setelah ini tidak bisa dihitung ulang
@@ -63,11 +65,20 @@ class PembagianManager(
     suspend fun catatPembayaran(pembagianId: Long) {
         pembagianRepo.catatPembayaran(pembagianId)
     }
+
+    suspend fun batalkanPembayaran(pembagianId: Long) {
+        pembagianRepo.batalkanPembayaran(pembagianId)
+    }
+
+    suspend fun jumlahNasabahAktif(): Int = pembagianRepo.jumlahNasabahAktif()
+
+    suspend fun getTahunPenjualan(): List<Int> = pembagianRepo.getTahunPenjualan()
 }
 
 data class PreviewPembagian(
     val tahun: Int,
     val totalGross: Long,
     val bagianPengelola: Long,
-    val bagianNasabah: Long
+    val bagianNasabah: Long,
+    val persenPengelola: Int
 )

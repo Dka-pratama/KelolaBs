@@ -40,6 +40,10 @@ interface DetailSetoranDao {
     @Query("SELECT * FROM detail_setoran WHERE status = 'AVAILABLE'")
     fun getStokAvailable(): Flow<List<DetailSetoranDenganInfo>>
 
+    @Transaction
+    @Query("SELECT * FROM detail_setoran ORDER BY createdAt DESC")
+    fun getAllDenganInfo(): Flow<List<DetailSetoranDenganInfo>>
+
     @Query(
         """
             SELECT kategoriId, SUM(beratGram) as totalBerat
@@ -52,4 +56,17 @@ interface DetailSetoranDao {
 
     @Query("UPDATE detail_setoran SET status = 'SOLD' WHERE id = :id")
     suspend fun updateStatusSold(id: Long)
+
+    // Kembalikan stok saat penjualan dibatalkan.
+    @Query("""
+        UPDATE detail_setoran
+        SET status = 'AVAILABLE'
+        WHERE id IN (
+            SELECT ap.detailSetoranId
+            FROM alokasi_penjualan ap
+            JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
+            WHERE dpb.penjualanId = :penjualanId
+        )
+    """)
+    suspend fun updateStatusAvailableByPenjualan(penjualanId: Long)
 }

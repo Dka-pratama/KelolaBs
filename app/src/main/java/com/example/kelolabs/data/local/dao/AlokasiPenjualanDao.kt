@@ -33,7 +33,7 @@ interface AlokasiPenjualanDao {
         JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id
         WHERE ap.nasabahId = :nasabahId
         AND pb.status = 'COMPLETED'
-        AND strftime('%Y', datetime(pb.tanggal / 1000, 'unixepoch')) = :tahun
+        AND strftime('%Y', datetime(pb.tanggal / 1000, 'unixepoch', 'localtime')) = :tahun
     """)
     suspend fun getTotalKontribusiNasabah(nasabahId: Long, tahun: String): Long?
 }

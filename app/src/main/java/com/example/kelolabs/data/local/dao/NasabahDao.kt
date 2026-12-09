@@ -19,22 +19,33 @@ interface NasabahDao {
     @Query("SELECT * FROM nasabah WHERE isActive = 1 ORDER BY nama ASC")
     fun getAllAktif(): Flow<List<NasabahEntity>>
 
-    //    Ambil semua (termasuk non-aktif) untuk laporan
-    @Query("SELECT * FROM nasabah ORDER BY nama ASC")
+    //    Ambil semua, aktif dulu lalu nonaktif, masing-masing a-z
+    @Query("SELECT * FROM nasabah ORDER BY isActive DESC, nama ASC")
     fun getAll(): Flow<List<NasabahEntity>>
 
-//    Cari berdasarkan nama
-    @Query("SELECT * FROM nasabah WHERE nama LIKE '%' || :keyword || '%' AND isActive = 1")
+//    Cari berdasarkan nama atau ID (termasuk nonaktif)
+    @Query("SELECT * FROM nasabah WHERE (nama LIKE '%' || :keyword || '%' OR CAST(id AS TEXT) LIKE '%' || :keyword || '%') ORDER BY isActive DESC, nama ASC")
     fun cari(keyword: String): Flow<List<NasabahEntity>>
 
 //    Ambil 1 nasabah berdasarkan id
     @Query("SELECT * FROM nasabah WHERE id = :id")
     suspend fun getById(id: Long): NasabahEntity?
 
+//    Pantau 1 nasabah (agar layar detail ikut ter-update setelah edit)
+    @Query("SELECT * FROM nasabah WHERE id = :id")
+    fun observeById(id: Long): Flow<NasabahEntity?>
+
 //    soft delete
     @Query("UPDATE nasabah SET isActive = 0 WHERE id = :id")
-    fun nonaktifkan(id: Long)
+    suspend fun nonaktifkan(id: Long)
+
+    @Query("UPDATE nasabah SET isActive = 1 WHERE id = :id")
+    suspend fun aktifkan(id: Long)
 
     @Query("SELECT * FROM nasabah WHERE isActive = 1")
     suspend fun getAllOnce(): List<NasabahEntity>
+
+    // Termasuk nonaktif — dipakai pembagian tahunan agar kontribusi mantan nasabah tidak hangus.
+    @Query("SELECT * FROM nasabah")
+    suspend fun getAllTermasukNonaktif(): List<NasabahEntity>
 }

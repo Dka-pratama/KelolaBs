@@ -50,7 +50,11 @@ class PenjualanViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                _stokPerKategori.value = manager.getStokPerKategori()
+                val stok = manager.getStokPerKategori()
+                _stokPerKategori.value = stok
+                // Masuk dari tombol "Jual ke BSB" = jual semua stok; user bisa uncheck.
+                _kategoriTerpilih.value = stok.map { it.kategoriId }.toSet()
+                hitungPreview()
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {
@@ -97,6 +101,20 @@ class PenjualanViewModel(
                 _isSimpanBerhasil.value = true
                 _error.value = null
                 resetForm()
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun batalkanPenjualan(id: Long) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            try {
+                manager.batalkanPenjualan(id)
+                _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {

@@ -54,15 +54,17 @@ class SetoranRepository(
         sesiId: Long,
         nasabahId: Long,
         kategoriId: Long,
-        beratGram: Long
+        beratGram: Long,
+        hanyaSesiDraft: Boolean = true,
+        createdAt: Long = System.currentTimeMillis()
     ): Long {
         if (beratGram <= 0)
             throw Exception("Berat harus lebih dari 0")
 
-        // Pastikan sesi masih DRAFT
+        // Pastikan sesi masih DRAFT (kecuali dipanggil dari alur edit kartu).
         val sesi = sesiDao.getById(sesiId)
             ?: throw Exception("Sesi tidak ditemukan")
-        if (sesi.status != "DRAFT")
+        if (hanyaSesiDraft && sesi.status != "DRAFT")
             throw Exception("Sesi sudah selesai, tidak bisa tambah setoran")
 
         val detail = DetailSetoranEntity(
@@ -70,7 +72,8 @@ class SetoranRepository(
             nasabahId = nasabahId,
             kategoriId = kategoriId,
             beratGram = beratGram,
-            status = "AVAILABLE"
+            status = "AVAILABLE",
+            createdAt = createdAt
         )
         return detailDao.insert(detail)
     }
@@ -97,6 +100,10 @@ class SetoranRepository(
             throw Exception("Setoran sudah terjual, tidak bisa dihapus")
 
         detailDao.delete(detailId)
+    }
+
+    fun getAllDetailSetoran(): Flow<List<DetailSetoranDenganInfo>> {
+        return detailDao.getAllDenganInfo()
     }
 
     fun getDetailBySesi(sesiId: Long): Flow<List<DetailSetoranDenganInfo>> {

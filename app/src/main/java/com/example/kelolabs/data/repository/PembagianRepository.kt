@@ -34,7 +34,7 @@ class PembagianRepository(
         return pembagianDao.getByNasabah(nasabahId)
     }
 
-    suspend fun hitungDanSimpanPembagian(tahun: Int) {
+    suspend fun hitungDanSimpanPembagian(tahun: Int, persenPengelola: Int) {
         // Pastikan periode belum ditutup
         val existing = periodeDao.getByTahun(tahun)
         if (existing != null && existing.status == "CLOSED")
@@ -47,12 +47,13 @@ class PembagianRepository(
         if (totalGross == 0L)
             throw Exception("Tidak ada penjualan di tahun $tahun")
 
-        // 2. Hitung bagian pengelola (2%) dan nasabah (98%)
-        val bagianPengelola = totalGross * 2 / 100
+        // 2. Hitung bagian pengelola dan nasabah sesuai pengaturan
+        val bagianPengelola = totalGross * persenPengelola / 100
         val bagianNasabah = totalGross - bagianPengelola
 
-        // 3. Ambil semua nasabah aktif
-        val semuaNasabah = nasabahDao.getAllOnce()
+        // 3. Semua nasabah (termasuk nonaktif) yang punya kontribusi tahun ini,
+        //    supaya nasabah yang berhenti di tengah tahun tetap menerima bagiannya.
+        val semuaNasabah = nasabahDao.getAllTermasukNonaktif()
         if (semuaNasabah.isEmpty())
             throw Exception("Tidak ada nasabah")
 
@@ -109,7 +110,7 @@ class PembagianRepository(
                 statusPembayaran = "UNPAID"
             )
         }
-        pembagianDao.insertAll(entities)
+        pembagianDao.gantiPeriode(periodeId, entities)
     }
 
     suspend fun tutupPeriode(periodeId: Long) {
@@ -127,10 +128,22 @@ class PembagianRepository(
     }
 
     suspend fun catatPembayaran(pembagianId: Long) {
+        pastikanPeriodeTerbuka(pembagianId)
         pembagianDao.updateStatusBayar(
             id = pembagianId,
             tanggal = System.currentTimeMillis()
         )
+    }
+
+    suspend fun batalkanPembayaran(pembagianId: Long) {
+        pastikanPeriodeTerbuka(pembagianId)
+        pembagianDao.updateStatusBelumBayar(pembagianId)
+    }
+
+    // Periode tertutup = angka final, status bayar tidak boleh diubah lagi.
+    private suspend fun pastikanPeriodeTerbuka(pembagianId: Long) {
+        if (pembagianDao.getPeriodeStatus(pembagianId) == "CLOSED")
+            throw Exception("Periode sudah ditutup, status pembayaran tidak bisa diubah")
     }
 
     // Algoritma largest remainder — mencegah selisih pembulatan
@@ -168,5 +181,13 @@ class PembagianRepository(
 
     suspend fun getTotalPenjualanTahunan(tahun: String): Long {
         return penjualanDao.getTotalPenjualanTahunan(tahun) ?: 0L
+    }
+
+    suspend fun getTahunPenjualan(): List<Int> {
+        return penjualanDao.getTahunPenjualan().mapNotNull { it.toIntOrNull() }
+    }
+
+    suspend fun jumlahNasabahAktif(): Int {
+        return nasabahDao.getAllOnce().size
     }
 }

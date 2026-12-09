@@ -4,17 +4,23 @@ import com.example.kelolabs.data.entity.AlokasiPenjualanEntity
 import com.example.kelolabs.data.entity.DetailPenjualanBsbEntity
 import com.example.kelolabs.data.entity.PenjualanBsbEntity
 import com.example.kelolabs.data.entity.PenjualanDenganDetail
+import com.example.kelolabs.data.local.BankSampahDatabase
 import com.example.kelolabs.data.local.dao.AlokasiPenjualanDao
 import com.example.kelolabs.data.local.dao.DetailPenjualanBsbDao
 import com.example.kelolabs.data.local.dao.DetailSetoranDao
 import com.example.kelolabs.data.local.dao.PenjualanBsbDao
+import com.example.kelolabs.data.local.dao.PeriodeTahunanDao
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import java.util.Calendar
 
 class PenjualanRepository(
+    private val db: BankSampahDatabase,
     private val penjualanDao: PenjualanBsbDao,
     private val detailPenjualanDao: DetailPenjualanBsbDao,
     private val alokasiDao: AlokasiPenjualanDao,
-    private val detailSetoranDao: DetailSetoranDao
+    private val detailSetoranDao: DetailSetoranDao,
+    private val periodeDao: PeriodeTahunanDao
 ) {
 
     fun getAllPenjualan(): Flow<List<PenjualanDenganDetail>> {
@@ -37,7 +43,14 @@ class PenjualanRepository(
         nomorTransaksi: String,
         kategoriTerpilih: List<KategoriPenjualan>, // lihat data class di bawah
         catatan: String? = null
-    ): Long {
+    ): Long = db.withTransaction {
+        // Periode yang sudah ditutup = angka final, jangan tambah penjualan lagi.
+        val tahun = Calendar.getInstance()
+            .apply { timeInMillis = tanggal }
+            .get(Calendar.YEAR)
+        if (periodeDao.getByTahun(tahun)?.status == "CLOSED")
+            throw Exception("Periode $tahun sudah ditutup, penjualan tidak bisa dicatat")
+
         // 1. Hitung total penjualan
         val totalPenjualan = kategoriTerpilih.sumOf { it.subtotal }
 
@@ -84,7 +97,25 @@ class PenjualanRepository(
             }
         }
 
-        return penjualanId
+        penjualanId
+    }
+
+    // Batalkan penjualan: simpan status VOID (bukan hapus) dan kembalikan stok.
+    // Alokasi dibiarkan sebagai jejak; semua query pembagian hanya menghitung COMPLETED.
+    suspend fun batalkanPenjualan(penjualanId: Long) = db.withTransaction {
+        val penjualan = penjualanDao.getById(penjualanId)
+            ?: throw Exception("Penjualan tidak ditemukan")
+        if (penjualan.status != "COMPLETED")
+            throw Exception("Penjualan ini tidak bisa dibatalkan")
+
+        val tahun = Calendar.getInstance()
+            .apply { timeInMillis = penjualan.tanggal }
+            .get(Calendar.YEAR)
+        if (periodeDao.getByTahun(tahun)?.status == "CLOSED")
+            throw Exception("Periode $tahun sudah ditutup")
+
+        penjualanDao.updateStatus(penjualanId, "VOID")
+        detailSetoranDao.updateStatusAvailableByPenjualan(penjualanId)
     }
 }
 

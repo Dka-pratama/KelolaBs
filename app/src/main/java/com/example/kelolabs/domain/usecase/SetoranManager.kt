@@ -1,13 +1,17 @@
 package com.example.kelolabs.domain.usecase
 
+import androidx.room.withTransaction
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.RekapBeratKategori
 import com.example.kelolabs.data.entity.SesiDenganDetail
+import com.example.kelolabs.data.local.BankSampahDatabase
 import com.example.kelolabs.data.repository.NasabahRepository
 import com.example.kelolabs.data.repository.SetoranRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class SetoranManager (
+    private val db: BankSampahDatabase,
     private val setoranRepo: SetoranRepository,
     private val nasabahRepo: NasabahRepository
 ) {
@@ -37,16 +41,24 @@ class SetoranManager (
             beratGram = beratGram
         )
     }
-//        Ubah setoran
-    suspend fun ubahSetoran(detailId: Long, beratGram: Long) {
-        if (beratGram <= 0)
-            throw Exception("Berat harus lebih dari 0 gram")
+//    Simpan setoran 1 nasabah (beberapa kategori) dalam satu sesi selesai
+    suspend fun simpanSetoran(nasabahId: Long, items: List<Pair<Long, Long>>) {
+        if (items.isEmpty())
+            throw Exception("Belum ada kategori")
 
-        setoranRepo.ubahDetailSetoran(detailId, beratGram)
-    }
-//    Hapus setoran
-    suspend fun hapusSetoran(detailId: Long) {
-        setoranRepo.hapusDetailSetoran(detailId)
+        val nasabah = nasabahRepo.getNasabahById(nasabahId)
+        if (!nasabah.isActive)
+            throw Exception("Nasabah tidak aktif")
+        if (items.any { it.second <= 0 })
+            throw Exception("Berat ${nasabah.nama} harus lebih dari 0 gram")
+
+        db.withTransaction {
+            val sesiId = setoranRepo.buatSesiSetoran()
+            items.forEach { (kategoriId, beratGram) ->
+                setoranRepo.tambahDetailSetoran(sesiId, nasabahId, kategoriId, beratGram)
+            }
+            setoranRepo.selesaikanSesi(sesiId)
+        }
     }
 
 //    Selesaikan sesi
@@ -68,8 +80,48 @@ class SetoranManager (
 
     // ── Ambil Data ────────────────────────────────────────
 
+    fun getSemuaSetoran(): Flow<List<DetailSetoranDenganInfo>> {
+        return setoranRepo.getAllDetailSetoran()
+    }
+
     fun getDetailBySesi(sesiId: Long): Flow<List<DetailSetoranDenganInfo>> {
         return setoranRepo.getDetailBySesi(sesiId)
+    }
+
+    suspend fun ambilDetailSesi(sesiId: Long): List<DetailSetoranDenganInfo> {
+        return setoranRepo.getDetailBySesi(sesiId).first()
+    }
+
+    // Edit kartu setoran yang belum terjual: ubah berat, tambah kategori, hapus baris.
+    suspend fun ubahKartuSetoran(
+        sesiId: Long,
+        nasabahId: Long,
+        perubahan: List<Pair<Long, Long>>, // detailId -> beratGram
+        tambahan: List<Pair<Long, Long>>,  // kategoriId -> beratGram
+        hapus: List<Long>,                 // detailId
+        waktu: Long = System.currentTimeMillis()
+    ) {
+        if (perubahan.isEmpty() && tambahan.isEmpty())
+            throw Exception("Minimal harus ada 1 kategori")
+
+        db.withTransaction {
+            perubahan.forEach { (detailId, beratGram) ->
+                if (beratGram <= 0) throw Exception("Berat harus lebih dari 0 gram")
+                setoranRepo.ubahDetailSetoran(detailId, beratGram)
+            }
+            tambahan.forEach { (kategoriId, beratGram) ->
+                if (beratGram <= 0) throw Exception("Berat harus lebih dari 0 gram")
+                setoranRepo.tambahDetailSetoran(
+                    sesiId = sesiId,
+                    nasabahId = nasabahId,
+                    kategoriId = kategoriId,
+                    beratGram = beratGram,
+                    hanyaSesiDraft = false,
+                    createdAt = waktu
+                )
+            }
+            hapus.forEach { setoranRepo.hapusDetailSetoran(it) }
+        }
     }
 
     fun getStokAvailable(): Flow<List<DetailSetoranDenganInfo>> {

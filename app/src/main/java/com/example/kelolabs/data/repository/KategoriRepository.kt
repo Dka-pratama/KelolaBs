@@ -15,16 +15,20 @@ class KategoriRepository(private val dao: KategoriSampahDao) {
     }
 
     suspend fun tambahKategori(nama: String): Long {
-        if (nama.isBlank()) throw Exception("Nama kategori tidak boleh kosong")
-        val entity = KategoriSampahEntity(namaKategori = nama.trim())
-        return dao.insert(entity)
+        val bersih = rapikanNama(nama)
+        if (bersih.isEmpty()) throw Exception("Nama kategori tidak boleh kosong")
+        return dao.insert(KategoriSampahEntity(namaKategori = bersih))
     }
 
     suspend fun ubahKategori(id: Long, nama: String) {
-        if (nama.isBlank()) throw Exception("Nama kategori tidak boleh kosong")
+        val bersih = rapikanNama(nama)
+        if (bersih.isEmpty()) throw Exception("Nama kategori tidak boleh kosong")
         val existing = dao.getById(id) ?: throw Exception("Kategori tidak ditemukan")
-        dao.update(existing.copy(namaKategori = nama.trim()))
+        dao.update(existing.copy(namaKategori = bersih))
     }
+
+    // Enter / spasi berlebih dari paste atau keyboard dirapatkan jadi satu spasi.
+    private fun rapikanNama(nama: String) = nama.replace(Regex("\\s+"), " ").trim()
 
     suspend fun nonaktifkanKategori(id: Long) {
         dao.getById(id) ?: throw Exception("Kategori tidak ditemukan")

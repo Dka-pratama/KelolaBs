@@ -21,9 +21,9 @@ interface KategoriSampahDao {
     @Query("SELECT * FROM kategori_sampah ORDER BY namaKategori ASC")
     fun getAll(): Flow<List<KategoriSampahEntity>>
 
-    @Query("SELECT * FROM kategori_sampah WHERE id = :id AND isActive = 1")
-    fun getById(id: Long): KategoriSampahEntity?
+    @Query("SELECT * FROM kategori_sampah WHERE id = :id")
+    suspend fun getById(id: Long): KategoriSampahEntity?
 
     @Query("UPDATE kategori_sampah SET isActive = 0 WHERE id= :id ")
-    fun nonaktifkan(id: Long)
+    suspend fun nonaktifkan(id: Long)
 }

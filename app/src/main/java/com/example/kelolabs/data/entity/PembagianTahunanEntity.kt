@@ -22,7 +22,7 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
-        Index("periodeId"),
+        Index(value = ["periodeId", "nasabahId"], unique = true),
         Index("nasabahId")
     ]
 )
