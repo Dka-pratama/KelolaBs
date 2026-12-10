@@ -14,17 +14,19 @@ class KategoriRepository(private val dao: KategoriSampahDao) {
         return dao.getById(id) ?: throw Exception("Kategori tidak ditemukan")
     }
 
-    suspend fun tambahKategori(nama: String): Long {
+    suspend fun tambahKategori(nama: String, hargaPerKg: Long): Long {
         val bersih = rapikanNama(nama)
         if (bersih.isEmpty()) throw Exception("Nama kategori tidak boleh kosong")
-        return dao.insert(KategoriSampahEntity(namaKategori = bersih))
+        if (hargaPerKg < 0) throw Exception("Harga tidak boleh kosong")
+        return dao.insert(KategoriSampahEntity(namaKategori = bersih, hargaPerKg = hargaPerKg))
     }
 
-    suspend fun ubahKategori(id: Long, nama: String) {
+    suspend fun ubahKategori(id: Long, nama: String, hargaPerKg: Long) {
         val bersih = rapikanNama(nama)
         if (bersih.isEmpty()) throw Exception("Nama kategori tidak boleh kosong")
+        if (hargaPerKg < 0) throw Exception("Harga tidak boleh negatif")
         val existing = dao.getById(id) ?: throw Exception("Kategori tidak ditemukan")
-        dao.update(existing.copy(namaKategori = bersih))
+        dao.update(existing.copy(namaKategori = bersih, hargaPerKg = hargaPerKg))
     }
 
     // Enter / spasi berlebih dari paste atau keyboard dirapatkan jadi satu spasi.

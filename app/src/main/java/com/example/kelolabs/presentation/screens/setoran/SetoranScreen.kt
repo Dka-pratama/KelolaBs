@@ -46,6 +46,15 @@ import com.example.kelolabs.presentation.navigation.navigateToSetoranForm
 import com.example.kelolabs.presentation.navigation.navigateToSetoranRiwayat
 import com.example.kelolabs.presentation.viewmodel.SetoranViewModel
 import com.example.kelolabs.utils.WeightFormatter
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.kelolabs.presentation.components.ConfirmDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.ImeAction
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,9 +63,33 @@ fun SetoranScreen(
     viewModel: SetoranViewModel = viewModel()
 ) {
     val setoran by viewModel.setoranList.collectAsState()
-    val grup = remember(setoran) { kelompokkanPerTanggal(setoran, sisaDiAtas = true) }
-    val jumlahNasabah = grup.sumOf { it.kartu.size }
+    var cari by rememberSaveable { mutableStateOf("") }
+
+// Hanya untuk tampilan daftar
+    val setoranTampil = remember(setoran, cari) {
+        if (cari.isBlank()) setoran
+        else setoran.filter { it.nasabah.nama.contains(cari.trim(), ignoreCase = true) }
+    }
+    val grup = remember(setoranTampil) { kelompokkanPerTanggal(setoranTampil, sisaDiAtas = true) }
+
+    val jumlahNasabah = remember(setoran) {
+        kelompokkanPerTanggal(setoran, sisaDiAtas = true).sumOf { it.kartu.size }
+    }
     val totalGram = setoran.sumOf { it.detail.beratGram }
+    var hapusTarget by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+
+    hapusTarget?.let { (sesiId, nasabahId) ->
+        ConfirmDialog(
+            title = "Hapus Setoran",
+            message = "Semua setoran nasabah ini di sesi tersebut akan dihapus. Lanjutkan?",
+            onConfirm = {
+                viewModel.hapusSetoranNasabah(sesiId, nasabahId)
+                hapusTarget = null
+            },
+            onDismiss = { hapusTarget = null },
+            confirmText = "Hapus"
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -123,6 +156,27 @@ fun SetoranScreen(
                         }
                     }
                 }
+                item {
+                    OutlinedTextField(
+                        value = cari,
+                        onValueChange = { cari = it.replace("\n", " ") },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Cari nama nasabah") },
+                        leadingIcon = {
+                            Icon(Icons.Default.Search, contentDescription = null)
+                        },
+                        trailingIcon = {
+                            if (cari.isNotEmpty()) {
+                                IconButton(onClick = { cari = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Hapus pencarian")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        shape = MaterialTheme.shapes.medium
+                    )
+                }
 
                 if (grup.isEmpty()) {
                     item {
@@ -132,8 +186,11 @@ fun SetoranScreen(
                                 .fillParentMaxHeight(0.6f)
                         ) {
                             EmptyState(
-                                message = "Belum ada setoran. Tambah setoran nasabah dulu.",
-                                icon = Icons.Default.Recycling
+                                message = if (cari.isBlank())
+                                    "Belum ada setoran. Tambah setoran nasabah dulu."
+                                else
+                                    "Tidak ada setoran atas nama \"${cari.trim()}\".",
+                                icon = if (cari.isBlank()) Icons.Default.Recycling else Icons.Default.Search
                             )
                         }
                     }
@@ -147,7 +204,8 @@ fun SetoranScreen(
                                 kartu = kartu,
                                 onEdit = {
                                     navController.navigateToSetoranEdit(kartu.sesiId, kartu.nasabahId)
-                                }
+                                },
+                                onHapus = { hapusTarget = kartu.sesiId to kartu.nasabahId }
                             )
                         }
                     }
@@ -155,6 +213,7 @@ fun SetoranScreen(
             }
         }
     }
+
 }
 
 @Composable

@@ -24,6 +24,7 @@ class PenjualanManager(
                 StokKategori(
                     kategoriId = kategori.id,
                     namaKategori = kategori.namaKategori,
+                    hargaPerKg = kategori.hargaPerKg,
                     totalBeratGram = setoranList.sumOf { it.detail.beratGram },
                     jumlahNasabah = setoranList.map { it.nasabah.id }.distinct().size,
                     setoranList = setoranList
@@ -131,6 +132,7 @@ data class StokKategori(
     val kategoriId: Long,
     val namaKategori: String,
     val totalBeratGram: Long,
+    val hargaPerKg: Long,
     val jumlahNasabah: Int,
     val setoranList: List<DetailSetoranDenganInfo>
 )

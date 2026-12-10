@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +50,7 @@ import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.EmptyState
 import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.viewmodel.KategoriViewModel
+import com.example.kelolabs.utils.CurrencyFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,16 +64,19 @@ fun KategoriScreen(
     var showForm by remember { mutableStateOf(false) }
     var editId by remember { mutableStateOf<Long?>(null) }
     var namaInput by remember { mutableStateOf("") }
+    var hargaInput by remember { mutableStateOf("") }
 
     fun bukaTambah() {
         editId = null
         namaInput = ""
+        hargaInput = ""
         showForm = true
     }
 
     fun bukaEdit(kategori: KategoriSampahEntity) {
         editId = kategori.id
         namaInput = kategori.namaKategori
+        hargaInput = if (kategori.hargaPerKg > 0) kategori.hargaPerKg.toString() else ""
         showForm = true
     }
 
@@ -86,7 +91,18 @@ fun KategoriScreen(
                         onValueChange = { namaInput = it.replace("\n", " ") },
                         label = { Text("Nama Kategori") },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = hargaInput,
+                        onValueChange = { input -> hargaInput = input.filter { it.isDigit() } },
+                        label = { Text("Harga (Rp/kg)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -96,8 +112,9 @@ fun KategoriScreen(
                     enabled = namaInput.isNotBlank(),
                     onClick = {
                         val id = editId
-                        if (id == null) viewModel.tambahKategori(namaInput)
-                        else viewModel.ubahKategori(id, namaInput)
+                        val harga = hargaInput.toLongOrNull() ?: 0L
+                        if (id == null) viewModel.tambahKategori(namaInput, harga)
+                        else viewModel.ubahKategori(id, namaInput, harga)
                         showForm = false
                     }
                 ) { Text("Simpan") }
@@ -209,14 +226,22 @@ private fun KategoriRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = kategori.namaKategori,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = kategori.namaKategori,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (kategori.hargaPerKg > 0)
+                    "${CurrencyFormatter.format(kategori.hargaPerKg)}/kg"
+                else "Harga belum diatur",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
         Surface(
             onClick = onEdit,
             shape = MaterialTheme.shapes.small,
@@ -238,4 +263,3 @@ private fun KategoriRow(
         }
     }
 }
-

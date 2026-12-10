@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,17 +46,21 @@ import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
 import com.example.kelolabs.presentation.components.ConfirmDialog
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.components.InfoRow
 import com.example.kelolabs.presentation.navigation.navigateToNasabahEdit
 import com.example.kelolabs.presentation.viewmodel.NasabahDetailState
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
-import com.example.kelolabs.utils.DateFormatter
-import com.example.kelolabs.utils.WeightFormatter
+import com.example.kelolabs.utils.*
+
 
 private data class TransaksiSetoran(
     val waktu: Long,
     val beratGram: Long,
-    val kategori: String
+    val kategori: String,
+    val nilaiRupiah: Long,
+    val jumlahTerjual: Int,
+    val jumlahTotal: Int
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +72,9 @@ fun NasabahDetailScreen(
 ) {
     val nasabah by viewModel.selectedNasabah.collectAsState()
     val detail by viewModel.detail.collectAsState()
+    val error by viewModel.error.collectAsState()
     var showConfirmNonaktif by remember { mutableStateOf(false) }
+    var showConfirmHapus by remember { mutableStateOf(false) }
 
     LaunchedEffect(nasabahId) {
         nasabahId?.let { viewModel.pilihNasabah(it) }
@@ -83,6 +90,20 @@ fun NasabahDetailScreen(
                 navController.popBackStack()
             },
             onDismiss = { showConfirmNonaktif = false }
+        )
+    }
+
+    if (showConfirmHapus) {
+        ConfirmDialog(
+            title = "Hapus Nasabah",
+            message = "Nasabah ${nasabah?.nama} akan dihapus permanen. Hanya bisa jika tidak ada transaksi sama sekali.",
+            onConfirm = {
+                nasabahId?.let { id ->
+                    viewModel.hapusNasabah(id) { navController.popBackStack() }
+                }
+                showConfirmHapus = false
+            },
+            onDismiss = { showConfirmHapus = false }
         )
     }
 
@@ -111,7 +132,7 @@ fun NasabahDetailScreen(
             )
 
             nasabah?.let { n ->
-                val transaksi = kelompokkanSetoran(detail.setoran)
+                val transaksi = kelompokkanSetoran(detail.setoran, detail.nilaiPerSetoran)
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -123,6 +144,7 @@ fun NasabahDetailScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
+                    error?.let { item { ErrorMessage(it) } }
                     item { ProfileCard(nasabah = n, detail = detail) }
 
                     item {
@@ -164,14 +186,25 @@ fun NasabahDetailScreen(
                         }
                     } else {
                         item {
-                            Button(
-                                onClick = {
-                                    nasabahId?.let { viewModel.aktifkanNasabah(it) }
-                                    navController.popBackStack()
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Aktifkan Nasabah")
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        nasabahId?.let { viewModel.aktifkanNasabah(it) }
+                                        navController.popBackStack()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Aktifkan Nasabah")
+                                }
+                                OutlinedButton(
+                                    onClick = { showConfirmHapus = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    )
+                                ) {
+                                    Text("Hapus Nasabah")
+                                }
                             }
                         }
                     }
@@ -247,16 +280,32 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
 
-            StatColumn(
-                label = "Total Berat Setoran",
-                value = WeightFormatter.formatRingkas(detail.totalBeratGram)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatColumn(
+                    label = "Total Berat Setoran",
+                    value = WeightFormatter.formatRingkas(detail.totalBeratGram),
+                    modifier = Modifier.weight(1f)
+                )
+                StatColumn(
+                    label = "Tabungan (setelah potongan)",
+                    value = CurrencyFormatter.format(detail.tabunganBersih),
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoRow("Tabungan kotor", CurrencyFormatter.format(detail.totalTabungan))
+                InfoRow(
+                    "Potongan pengelola (${detail.persenPengelola}%)",
+                    "- " + CurrencyFormatter.format(detail.potongan)
+                )
                 InfoRow("NIK", nasabah.nik?.toString() ?: "-")
                 InfoRow("DTKS", if (nasabah.dtks) "Ya" else "Tidak")
                 InfoRow("Status", if (nasabah.isActive) "Aktif" else "Nonaktif")
@@ -329,11 +378,23 @@ private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Text(
-                            text = "+${WeightFormatter.formatRingkas(item.beratGram)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "+${WeightFormatter.formatRingkas(item.beratGram)}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = when {
+                                    item.jumlahTerjual == 0 -> "Belum dijual"
+                                    item.jumlahTerjual < item.jumlahTotal ->
+                                        "${CurrencyFormatter.format(item.nilaiRupiah)} (sebagian)"
+                                    else -> CurrencyFormatter.format(item.nilaiRupiah)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     if (index != transaksi.lastIndex) {
                         HorizontalDivider(
@@ -347,15 +408,22 @@ private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
 }
 
 // Satu transaksi = satu sesi setoran (bisa berisi beberapa kategori).
-private fun kelompokkanSetoran(setoran: List<DetailSetoranDenganInfo>): List<TransaksiSetoran> {
+private fun kelompokkanSetoran(
+    setoran: List<DetailSetoranDenganInfo>,
+    nilai: Map<Long, Long>
+): List<TransaksiSetoran> {
     return setoran
         .groupBy { it.detail.sesiId }
         .values
         .map { rows ->
+            val terjual = rows.filter { it.detail.id in nilai }
             TransaksiSetoran(
                 waktu = rows.maxOf { it.detail.createdAt },
                 beratGram = rows.sumOf { it.detail.beratGram },
-                kategori = rows.map { it.kategori.namaKategori }.distinct().joinToString(", ")
+                kategori = rows.map { it.kategori.namaKategori }.distinct().joinToString(", "),
+                nilaiRupiah = terjual.sumOf { nilai[it.detail.id] ?: 0L },
+                jumlahTerjual = terjual.size,
+                jumlahTotal = rows.size
             )
         }
         .sortedByDescending { it.waktu }

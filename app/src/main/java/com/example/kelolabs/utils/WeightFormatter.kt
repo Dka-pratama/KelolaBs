@@ -17,10 +17,7 @@ object WeightFormatter {
         return "%.3f".format(kg)
     }
 
-    // Ringkas untuk tampilan daftar/total: 48500 → "48,5 kg"
-    fun formatRingkas(gram: Long): String {
-        return String.format(Locale("id", "ID"), "%.1f kg", gram / 1000.0)
-    }
+    fun formatRingkas(gram: Long): String = format(gram)
 
     // Input dari user dalam kg → konversi ke gram untuk disimpan
     fun kgToGram(kg: Double): Long {

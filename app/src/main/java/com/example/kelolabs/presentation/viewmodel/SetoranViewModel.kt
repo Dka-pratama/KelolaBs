@@ -100,4 +100,17 @@ class SetoranViewModel(
     }
 
     fun clearError() { _error.value = null }
+
+    fun hapusSetoranNasabah(sesiId: Long, nasabahId: Long) {
+        viewModelScope.launch {
+            try {
+                manager.hapusSetoranNasabah(sesiId, nasabahId)
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            }
+        }
+    }
+
+
 }

@@ -1,23 +1,31 @@
 package com.example.kelolabs.presentation.screens.nasabah
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,13 +34,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import com.example.kelolabs.presentation.components.AppTopBar
+import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
 
@@ -83,129 +90,188 @@ fun NasabahFormScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            AppTopBar(
+            ContextualHeader(
                 title = if (isEdit) "Edit Nasabah" else "Tambah Nasabah",
+                subtitle = if (isEdit) "Perbarui data nasabah" else "Daftarkan warga baru",
                 onBack = { navController.popBackStack() }
             )
         }
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(paddingValues),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            error?.let { ErrorMessage(message = it) }
+            error?.let { item { ErrorMessage(message = it) } }
 
-            OutlinedTextField(
-                value = nama,
-                onValueChange = { nama = it },
-                label = { Text("Nama *") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true
-            )
-
-            OutlinedTextField(
-                value = nik,
-                onValueChange = { nik = it },
-                label = { Text("NIK") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = rt,
-                    onValueChange = { rt = it },
-                    label = { Text("RT *") },
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = rw,
-                    onValueChange = { rw = it },
-                    label = { Text("RW *") },
-                    modifier = Modifier.weight(1f),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true
-                )
-            }
-
-            OutlinedTextField(
-                value = alamat,
-                onValueChange = { alamat = it },
-                label = { Text("Alamat") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                maxLines = 4
-            )
-
-            OutlinedTextField(
-                value = noHp,
-                onValueChange = { noHp = it },
-                label = { Text("No. HP") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = dtks,
-                    onCheckedChange = { dtks = it }
-                )
-                Text("Terdaftar DTKS")
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Button(
-                onClick = {
-                    if (isEdit && nasabahId != null) {
-                        viewModel.ubahNasabah(
-                            id = nasabahId,
-                            nama = nama,
-                            nik = nik.toLongOrNull(),
-                            dtks = dtks,
-                            rt = rt.toIntOrNull() ?: 0,
-                            rw = rw.toIntOrNull() ?: 0,
-                            alamat = alamat.ifBlank { null },
-                            noHp = noHp.ifBlank { null }
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = nama,
+                            onValueChange = { nama = it },
+                            label = { Text("Nama Lengkap *") },
+                            placeholder = { Text("Contoh: Ibu Siti Aminah") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
                         )
-                    } else {
-                        viewModel.tambahNasabah(
-                            nama = nama,
-                            nik = nik.toLongOrNull(),
-                            dtks = dtks,
-                            rt = rt.toIntOrNull() ?: 0,
-                            rw = rw.toIntOrNull() ?: 0,
-                            alamat = alamat.ifBlank { null },
-                            noHp = noHp.ifBlank { null }
+
+                        OutlinedTextField(
+                            value = nik,
+                            onValueChange = { nik = it },
+                            label = { Text("NIK") },
+                            placeholder = { Text("Contoh: 3275012345670001") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
+
+                        OutlinedTextField(
+                            value = noHp,
+                            onValueChange = { noHp = it },
+                            label = { Text("Nomor Telepon / WhatsApp") },
+                            placeholder = { Text("Contoh: 0812-3456-7890") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = rt,
+                                onValueChange = { rt = it },
+                                label = { Text("RT *") },
+                                placeholder = { Text("04") },
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = rw,
+                                onValueChange = { rw = it },
+                                label = { Text("RW *") },
+                                placeholder = { Text("06") },
+                                modifier = Modifier.weight(1f),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Status Kepesertaan",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                StatusPilihan(
+                                    label = "DTKS",
+                                    selected = dtks,
+                                    onClick = { dtks = true },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                StatusPilihan(
+                                    label = "Non-DTKS",
+                                    selected = !dtks,
+                                    onClick = { dtks = false },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = alamat,
+                            onValueChange = { alamat = it },
+                            label = { Text("Alamat / Catatan (Opsional)") },
+                            placeholder = { Text("Contoh: Jl. Melati No. 12") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4
                         )
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isLoading
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(if (isEdit) "Simpan Perubahan" else "Tambah Nasabah")
+                }
+            }
+
+            item {
+                Button(
+                    onClick = {
+                        if (isEdit && nasabahId != null) {
+                            viewModel.ubahNasabah(
+                                id = nasabahId,
+                                nama = nama,
+                                nik = nik.toLongOrNull(),
+                                dtks = dtks,
+                                rt = rt.toIntOrNull() ?: 0,
+                                rw = rw.toIntOrNull() ?: 0,
+                                alamat = alamat.ifBlank { null },
+                                noHp = noHp.ifBlank { null }
+                            )
+                        } else {
+                            viewModel.tambahNasabah(
+                                nama = nama,
+                                nik = nik.toLongOrNull(),
+                                dtks = dtks,
+                                rt = rt.toIntOrNull() ?: 0,
+                                rw = rw.toIntOrNull() ?: 0,
+                                alamat = alamat.ifBlank { null },
+                                noHp = noHp.ifBlank { null }
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isLoading
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (isEdit) "Simpan Perubahan" else "Simpan Nasabah")
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatusPilihan(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val container = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    val content = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(1.dp, border)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }

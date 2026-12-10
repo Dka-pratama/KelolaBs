@@ -10,6 +10,7 @@ import com.example.kelolabs.data.local.dao.DetailPenjualanBsbDao
 import com.example.kelolabs.data.local.dao.DetailSetoranDao
 import com.example.kelolabs.data.local.dao.PenjualanBsbDao
 import com.example.kelolabs.data.local.dao.PeriodeTahunanDao
+import com.example.kelolabs.data.local.dao.KategoriSampahDao
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import java.util.Calendar
@@ -20,7 +21,8 @@ class PenjualanRepository(
     private val detailPenjualanDao: DetailPenjualanBsbDao,
     private val alokasiDao: AlokasiPenjualanDao,
     private val detailSetoranDao: DetailSetoranDao,
-    private val periodeDao: PeriodeTahunanDao
+    private val periodeDao: PeriodeTahunanDao,
+    private val kategoriDao: KategoriSampahDao
 ) {
 
     fun getAllPenjualan(): Flow<List<PenjualanDenganDetail>> {
@@ -77,6 +79,8 @@ class PenjualanRepository(
                 subtotal = kategori.subtotal
             )
             val detailPenjualanId = detailPenjualanDao.insert(detailPenjualan)
+
+            kategoriDao.updateHarga(kategori.kategoriId, kategori.hargaPerKg)
 
             // 3b. Buat alokasi untuk setiap setoran yang terlibat
             for (setoran in kategori.setoranTerlibat) {

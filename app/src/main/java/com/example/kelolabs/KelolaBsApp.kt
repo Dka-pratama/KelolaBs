@@ -24,7 +24,9 @@ class KelolaBsApp : Application() {
     val nasabahRepository by lazy {
         NasabahRepository(
             database.nasabahDao(),
-            database.detailSetoranDao()
+            database.detailSetoranDao(),
+            database.alokasiPenjualanDao(),
+            database.pengaturanDao()
         )
     }
     val kategoriRepository by lazy { KategoriRepository(database.kategoriSampahDao()) }
@@ -41,7 +43,8 @@ class KelolaBsApp : Application() {
             detailPenjualanDao = database.detailPenjualanBsbDao(),
             alokasiDao = database.alokasiPenjualanDao(),
             detailSetoranDao = database.detailSetoranDao(),
-            periodeDao = database.periodeTahunanDao()
+            periodeDao = database.periodeTahunanDao(),
+            kategoriDao = database.kategoriSampahDao()
         )
     }
     val pembagianRepository by lazy {

@@ -121,4 +121,9 @@ class SetoranRepository(
     fun getRekapBeratPerKategori(): Flow<List<RekapBeratKategori>> {
         return detailDao.getRekapBeratPerKategori()
     }
+
+    suspend fun hapusSetoranNasabah(sesiId: Long, nasabahId: Long) {
+        val terhapus = detailDao.hapusByNasabahDiSesi(sesiId, nasabahId)
+        if (terhapus == 0) throw Exception("Setoran tidak ditemukan atau sudah terjual")
+    }
 }

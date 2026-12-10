@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import com.example.kelolabs.data.entity.AlokasiPenjualanEntity
 import com.example.kelolabs.data.entity.AlokasiDenganInfo
+import com.example.kelolabs.data.entity.NilaiSetoran
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -36,4 +37,24 @@ interface AlokasiPenjualanDao {
         AND strftime('%Y', datetime(pb.tanggal / 1000, 'unixepoch', 'localtime')) = :tahun
     """)
     suspend fun getTotalKontribusiNasabah(nasabahId: Long, tahun: String): Long?
+
+    @Query("""
+        SELECT COALESCE(SUM(ap.nilaiRupiah), 0)
+        FROM alokasi_penjualan ap
+        JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
+        JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id
+        WHERE ap.nasabahId = :nasabahId
+        AND pb.status = 'COMPLETED'
+    """)
+    fun getTotalTabungan(nasabahId: Long): Flow<Long>
+
+    @Query("""
+    SELECT ap.detailSetoranId AS detailSetoranId, ap.nilaiRupiah AS nilaiRupiah
+    FROM alokasi_penjualan ap
+    JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
+    JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id
+    WHERE ap.nasabahId = :nasabahId
+    AND pb.status = 'COMPLETED'
+""")
+    fun getNilaiSetoran(nasabahId: Long): Flow<List<NilaiSetoran>>
 }

@@ -52,7 +52,10 @@ class PenjualanViewModel(
             try {
                 val stok = manager.getStokPerKategori()
                 _stokPerKategori.value = stok
-                // Masuk dari tombol "Jual ke BSB" = jual semua stok; user bisa uncheck.
+                val bawaan = stok
+                    .filter { it.hargaPerKg > 0 }
+                    .associate { it.kategoriId to it.hargaPerKg }
+                _hargaInput.value = bawaan + _hargaInput.value
                 _kategoriTerpilih.value = stok.map { it.kategoriId }.toSet()
                 hitungPreview()
             } catch (e: Exception) {

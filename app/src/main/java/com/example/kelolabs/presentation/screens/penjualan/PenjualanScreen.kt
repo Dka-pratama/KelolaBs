@@ -45,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.domain.usecase.StokKategori
-import com.example.kelolabs.presentation.components.ConfirmDialog
 import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.EmptyState
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.navigation.Routes
 import com.example.kelolabs.presentation.viewmodel.PenjualanViewModel
 import com.example.kelolabs.utils.CurrencyFormatter
 import com.example.kelolabs.utils.WeightFormatter
@@ -65,26 +65,6 @@ fun PenjualanScreen(
     val preview by viewModel.preview.collectAsState()
     val error by viewModel.error.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val isBerhasil by viewModel.isSimpanBerhasil.collectAsState()
-    var showConfirm by remember { mutableStateOf(false) }
-
-    if (isBerhasil) {
-        viewModel.resetBerhasil()
-        navController.popBackStack()
-    }
-
-    if (showConfirm) {
-        ConfirmDialog(
-            title = "Simpan Penjualan",
-            message = "Total penjualan ${CurrencyFormatter.format(preview?.totalPenjualan ?: 0)}. Lanjutkan?",
-            onConfirm = {
-                viewModel.simpanPenjualan()
-                showConfirm = false
-            },
-            onDismiss = { showConfirm = false },
-            confirmText = "Simpan"
-        )
-    }
 
     val totalBerat = stokPerKategori
         .filter { it.kategoriId in kategoriTerpilih }
@@ -141,7 +121,7 @@ fun PenjualanScreen(
                         totalBerat = totalBerat,
                         totalPenjualan = preview?.totalPenjualan ?: 0L,
                         bisaLanjut = preview != null && !isLoading,
-                        onLanjut = { showConfirm = true }
+                        onLanjut = { navController.navigate(Routes.PENJUALAN_KONFIRMASI) }
                     )
                 }
             }

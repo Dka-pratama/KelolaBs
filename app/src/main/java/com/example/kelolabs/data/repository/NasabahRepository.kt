@@ -2,13 +2,19 @@ package com.example.kelolabs.data.repository
 
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
+import com.example.kelolabs.data.entity.NilaiSetoran
 import com.example.kelolabs.data.local.dao.DetailSetoranDao
 import com.example.kelolabs.data.local.dao.NasabahDao
 import kotlinx.coroutines.flow.Flow
+import com.example.kelolabs.data.local.dao.AlokasiPenjualanDao
+import com.example.kelolabs.data.local.dao.PengaturanDao
+import kotlinx.coroutines.flow.map
 
 class NasabahRepository(
     private val dao: NasabahDao,
-    private val detailSetoranDao: DetailSetoranDao
+    private val detailSetoranDao: DetailSetoranDao,
+    private val alokasiDao: AlokasiPenjualanDao,
+    private val pengaturanDao: PengaturanDao
 ) {
 
     fun getAllNasabah(): Flow<List<NasabahEntity>> {
@@ -94,5 +100,25 @@ class NasabahRepository(
     suspend fun aktifkanNasabah(id: Long) {
         dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
         dao.aktifkan(id)
+    }
+
+    // Hapus permanen hanya untuk nasabah nonaktif yang belum punya transaksi.
+    suspend fun hapusNasabah(id: Long) {
+        val n = dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
+        if (n.isActive) throw Exception("Nonaktifkan dulu nasabah sebelum dihapus")
+        if (dao.countTransaksi(id) > 0) throw Exception("Nasabah ini punya riwayat transaksi, tidak bisa dihapus")
+        dao.deleteById(id)
+    }
+
+    fun getTotalTabungan(id: Long): Flow<Long> {
+        return alokasiDao.getTotalTabungan(id)
+    }
+
+    fun observePersenPengelola(): Flow<Int> {
+        return pengaturanDao.observe().map { it?.persentasePengelola ?: 2 }
+    }
+
+    fun getNilaiSetoran(id: Long): Flow<List<NilaiSetoran>> {
+        return alokasiDao.getNilaiSetoran(id)
     }
 }

@@ -135,4 +135,8 @@ class SetoranManager (
     suspend fun getSesiDenganDetail(sesiId: Long): SesiDenganDetail {
         return setoranRepo.getSesiDenganDetail(sesiId)
     }
+
+    suspend fun hapusSetoranNasabah(sesiId: Long, nasabahId: Long) {
+        setoranRepo.hapusSetoranNasabah(sesiId, nasabahId)
+    }
 }

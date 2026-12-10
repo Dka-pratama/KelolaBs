@@ -8,7 +8,6 @@ data class KategoriSampahEntity (
     @PrimaryKey(autoGenerate = true)
     var id: Long = 0,
     var namaKategori: String,
-    // Harga dihapus dari UI; kolom tetap ada agar skema DB v3 yang sudah terpasang tidak berubah.
     var hargaPerKg: Long = 0,
     var satuan: String = "kg",
     var isActive: Boolean = true,

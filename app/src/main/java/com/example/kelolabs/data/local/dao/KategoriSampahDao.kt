@@ -26,4 +26,8 @@ interface KategoriSampahDao {
 
     @Query("UPDATE kategori_sampah SET isActive = 0 WHERE id= :id ")
     suspend fun nonaktifkan(id: Long)
+
+    @Query("UPDATE kategori_sampah SET hargaPerKg = :harga WHERE id = :id")
+    suspend fun updateHarga(id: Long, harga: Long)
+
 }

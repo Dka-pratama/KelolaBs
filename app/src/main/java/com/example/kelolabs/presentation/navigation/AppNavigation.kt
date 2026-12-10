@@ -23,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.NavigationBar
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.example.kelolabs.presentation.components.BottomNavigationBar
 
@@ -37,6 +38,7 @@ import com.example.kelolabs.presentation.screens.setoran.SetoranFormScreen
 import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranScreen
 import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranDetailScreen
 import com.example.kelolabs.presentation.screens.penjualan.DetailPenjualanScreen
+import com.example.kelolabs.presentation.screens.penjualan.KonfirmasiPenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.PenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.RiwayatPenjualanScreen
 import com.example.kelolabs.presentation.screens.pembagian.PembagianScreen
@@ -60,6 +62,7 @@ object Routes {
     const val SETORAN_RIWAYAT = "setoran_riwayat"
     const val SETORAN_RIWAYAT_DETAIL = "setoran_riwayat/{tanggal}"
     const val PENJUALAN = "penjualan"
+    const val PENJUALAN_KONFIRMASI = "penjualan_konfirmasi"
     const val PENJUALAN_RIWAYAT = "penjualan_riwayat"
     const val PENJUALAN_RIWAYAT_DETAIL = "penjualan_riwayat/{penjualanId}"
     const val PEMBAGIAN = "pembagian"
@@ -261,6 +264,17 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
+            composable(Routes.PENJUALAN_KONFIRMASI) { entry ->
+                val parentEntry = remember(entry) { navController.getBackStackEntry(Routes.PENJUALAN) }
+                KonfirmasiPenjualanScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = parentEntry,
+                        factory = factory
+                    )
+                )
+            }
+
             composable(Routes.PENJUALAN_RIWAYAT) { entry ->
                 RiwayatPenjualanScreen(
                     navController = navController,
@@ -355,6 +369,10 @@ fun NavHostController.navigateToSetoranRiwayat() {
 
 fun NavHostController.navigateToSetoranRiwayatDetail(tanggal: Long) {
     navigate("setoran_riwayat/$tanggal")
+}
+
+fun NavHostController.navigateToPenjualanKonfirmasi() {
+    navigate(Routes.PENJUALAN_KONFIRMASI)
 }
 
 fun NavHostController.navigateToPenjualanDetail(penjualanId: Long) {

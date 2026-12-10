@@ -24,6 +24,12 @@ import androidx.compose.ui.unit.dp
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.utils.DateFormatter
 import com.example.kelolabs.utils.WeightFormatter
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 
 internal enum class StatusSetoran(val label: String) {
     BELUM("Belum dijual"),
@@ -129,7 +135,8 @@ internal fun GrupHeader(grup: GrupTanggal, tampilkanSisa: Boolean) {
 internal fun SetoranCard(
     kartu: KartuSetoran,
     tampilkanStatus: Boolean = false,
-    onEdit: (() -> Unit)? = null
+    onEdit: (() -> Unit)? = null,
+    onHapus: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -179,19 +186,6 @@ internal fun SetoranCard(
                         StatusBadge(kartu.status)
                     }
                 }
-                if (onEdit != null) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "Edit setoran",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
             }
 
             HorizontalDivider(
@@ -216,6 +210,51 @@ internal fun SetoranCard(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                    }
+                }
+            }
+            if (onEdit != null || onHapus != null) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onEdit != null) {
+                        OutlinedButton(
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit")
+                        }
+                    }
+                    if (onHapus != null) {
+                        OutlinedButton(
+                            onClick = onHapus,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Hapus")
+                        }
                     }
                 }
             }

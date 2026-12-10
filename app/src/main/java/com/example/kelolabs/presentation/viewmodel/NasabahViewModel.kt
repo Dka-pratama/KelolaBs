@@ -10,11 +10,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.update
 
 data class NasabahDetailState(
     val setoran: List<DetailSetoranDenganInfo> = emptyList(),
-    val totalBeratGram: Long = 0
-)
+    val totalBeratGram: Long = 0,
+    val totalTabungan: Long = 0L,      // kotor, sebelum potongan
+    val nilaiPerSetoran: Map<Long, Long> = emptyMap(),
+    val persenPengelola: Int = 2
+) {
+    val potongan: Long get() = totalTabungan * persenPengelola / 100
+    val tabunganBersih: Long get() = totalTabungan - potongan
+}
 
 class NasabahViewModel(
     private val repository: NasabahRepository
@@ -32,6 +39,9 @@ class NasabahViewModel(
     val detail: StateFlow<NasabahDetailState> = _detail.asStateFlow()
 
     private var detailJob: Job? = null
+    private var nilaiJob: Job? = null
+    private var tabunganJob: Job? = null
+    private var persenJob: Job? = null
     private var nasabahJob: Job? = null
 
     private val _isLoading = MutableStateFlow(false)
@@ -78,10 +88,30 @@ class NasabahViewModel(
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
             repository.getSetoranNasabah(id).collect { setoran ->
-                _detail.value = NasabahDetailState(
-                    setoran = setoran,
-                    totalBeratGram = setoran.sumOf { it.detail.beratGram }
-                )
+                _detail.update {
+                    it.copy(
+                        setoran = setoran,
+                        totalBeratGram = setoran.sumOf { s -> s.detail.beratGram }
+                    )
+                }
+            }
+        }
+        tabunganJob?.cancel()
+        tabunganJob = viewModelScope.launch {
+            repository.getTotalTabungan(id).collect { total ->
+                _detail.update { it.copy(totalTabungan = total) }
+            }
+        }
+        persenJob?.cancel()
+        persenJob = viewModelScope.launch {
+            repository.observePersenPengelola().collect { persen ->
+                _detail.update { it.copy(persenPengelola = persen) }
+            }
+        }
+        nilaiJob?.cancel()
+        nilaiJob = viewModelScope.launch {
+            repository.getNilaiSetoran(id).collect { list ->
+                _detail.update { it.copy(nilaiPerSetoran = list.associate { n -> n.detailSetoranId to n.nilaiRupiah }) }
             }
         }
     }
@@ -151,6 +181,18 @@ class NasabahViewModel(
             try {
                 repository.aktifkanNasabah(id)
                 _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            }
+        }
+    }
+
+    fun hapusNasabah(id: Long, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                repository.hapusNasabah(id)
+                _error.value = null
+                onSuccess()
             } catch (e: Exception) {
                 _error.value = e.message
             }

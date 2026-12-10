@@ -80,8 +80,19 @@ fun SetoranFormScreen(
 ) {
     val modeEdit = sesiId != null && nasabahId != null
     val nasabahList by nasabahViewModel.nasabahList.collectAsState()
+    val setoranTercatat by setoranViewModel.setoranList.collectAsState()
     // Form setoran hanya untuk nasabah aktif.
     val nasabahAktif = nasabahList.filter { it.isActive }
+
+// Nasabah yang sudah punya setoran di daftar Setoran
+    val sudahDitambahkan = remember(setoranTercatat) {
+        setoranTercatat.map { it.detail.nasabahId }.toSet()
+    }
+
+// Aktif DAN belum ditambahkan
+    val nasabahTersedia = remember(nasabahAktif, sudahDitambahkan) {
+        nasabahAktif.filter { it.id !in sudahDitambahkan }
+    }
     val kategoriList by kategoriViewModel.kategoriList.collectAsState()
     val error by setoranViewModel.error.collectAsState()
     val isSaving by setoranViewModel.isSaving.collectAsState()
@@ -208,18 +219,16 @@ fun SetoranFormScreen(
                                 expanded = nasabahExpanded,
                                 onDismissRequest = { nasabahExpanded = false }
                             ) {
-                                if (nasabahAktif.isEmpty()) {
+                                if (nasabahTersedia.isEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("Belum ada nasabah aktif") },
+                                        text = { Text("Semua nasabah aktif sudah ditambahkan") },
                                         onClick = {},
                                         enabled = false
                                     )
                                 } else {
-                                    nasabahAktif.forEach { nasabah ->
+                                    nasabahTersedia.forEach { nasabah ->
                                         DropdownMenuItem(
-                                            text = {
-                                                Text("${nasabah.nama} (RT ${nasabah.rt} / RW ${nasabah.rw})")
-                                            },
+                                            text = { Text("${nasabah.nama} (RT ${nasabah.rt} / RW ${nasabah.rw})") },
                                             onClick = {
                                                 selectedNasabahId = nasabah.id
                                                 nasabahExpanded = false

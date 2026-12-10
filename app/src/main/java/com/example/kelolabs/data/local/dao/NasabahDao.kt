@@ -48,4 +48,14 @@ interface NasabahDao {
     // Termasuk nonaktif — dipakai pembagian tahunan agar kontribusi mantan nasabah tidak hangus.
     @Query("SELECT * FROM nasabah")
     suspend fun getAllTermasukNonaktif(): List<NasabahEntity>
+
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM detail_setoran WHERE nasabahId = :id) + " +
+            "(SELECT COUNT(*) FROM alokasi_penjualan WHERE nasabahId = :id) + " +
+            "(SELECT COUNT(*) FROM pembagian_tahunan WHERE nasabahId = :id)"
+    )
+    suspend fun countTransaksi(id: Long): Int
+
+    @Query("DELETE FROM nasabah WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

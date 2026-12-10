@@ -26,10 +26,10 @@ class KategoriViewModel(
         }
     }
 
-    fun tambahKategori(nama: String) {
+    fun tambahKategori(nama: String, hargaPerKg: Long) {
         viewModelScope.launch {
             try {
-                repository.tambahKategori(nama)
+                repository.tambahKategori(nama, hargaPerKg)
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message
@@ -37,10 +37,10 @@ class KategoriViewModel(
         }
     }
 
-    fun ubahKategori(id: Long, nama: String) {
+    fun ubahKategori(id: Long, nama: String, hargaPerKg: Long) {
         viewModelScope.launch {
             try {
-                repository.ubahKategori(id, nama)
+                repository.ubahKategori(id, nama, hargaPerKg)
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message

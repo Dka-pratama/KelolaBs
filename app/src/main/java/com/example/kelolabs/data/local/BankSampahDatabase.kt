@@ -10,20 +10,20 @@ import com.example.kelolabs.data.entity.*
 import com.example.kelolabs.data.local.dao.*
 
 val KATEGORI_SEED = listOf(
-    "Tembaga",
-    "Logam / Alumunium",
-    "Minyak Jelantah",
-    "Logam / Besi",
-    "Gelas Plastik Bersih",
-    "Gelas Plastik Kotor",
-    "Botol Mineral Bersih / 1-PET",
-    "Kardus",
-    "Koran",
-    "Arsip",
-    "Botol Kaca",
-    "Duplek / Tetrapack",
-    "Plastik Kemasan / 5-PP",
-    "Plastik Keras / LDPE"
+    "Tembaga" to 35000L,
+    "Logam / Alumunium" to 9000L,
+    "Minyak Jelantah" to 3000L,
+    "Logam / Besi" to 3000L,
+    "Gelas Plastik Bersih" to 3500L,
+    "Gelas Plastik Kotor" to 2500L,
+    "Botol Mineral Bersih / 1-PET" to 8200L,
+    "Kardus" to 1800L,
+    "Koran" to 2500L,
+    "Arsip" to 800L,
+    "Botol Kaca" to 1000L,
+    "Duplek / Tetrapack" to 1200L,
+    "Plastik Kemasan / 5-PP" to 4000L,
+    "Plastik Keras / LDPE" to 2900L
 )
 
 @Database(
@@ -116,10 +116,10 @@ abstract class BankSampahDatabase : RoomDatabase() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
 
-                            for (nama in KATEGORI_SEED) {
+                            for ((nama, harga) in KATEGORI_SEED) {
                                 db.execSQL(
-                                    "INSERT INTO kategori_sampah (namaKategori, hargaPerKg, satuan, isActive, createdAt) VALUES (?, 0, 'kg', 1, ?)",
-                                    arrayOf(nama, System.currentTimeMillis())
+                                    "INSERT INTO kategori_sampah (namaKategori, hargaPerKg, satuan, isActive, createdAt) VALUES (?, ?, 'kg', 1, ?)",
+                                    arrayOf(nama, harga, System.currentTimeMillis())
                                 )
                             }
 

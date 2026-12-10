@@ -69,4 +69,8 @@ interface DetailSetoranDao {
         )
     """)
     suspend fun updateStatusAvailableByPenjualan(penjualanId: Long)
+
+    @Query("DELETE FROM detail_setoran WHERE sesiId = :sesiId AND nasabahId = :nasabahId AND status = 'AVAILABLE'")
+    suspend fun hapusByNasabahDiSesi(sesiId: Long, nasabahId: Long): Int
+
 }
