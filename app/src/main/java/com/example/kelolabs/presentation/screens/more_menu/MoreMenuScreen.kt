@@ -35,11 +35,6 @@ import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.AppHeader
 import com.example.kelolabs.presentation.navigation.Routes
 
-private data class MenuGroup(
-    val title: String,
-    val items: List<MenuItem>
-)
-
 private data class MenuItem(
     val title: String,
     val description: String,
@@ -49,46 +44,30 @@ private data class MenuItem(
 
 @Composable
 fun MoreMenuScreen(navController: NavHostController) {
-    // "Pengaturan" sekarang sudah ada layarnya.
-    val groups = listOf(
-        MenuGroup(
-            title = "Operasional & Data",
-            items = listOf(
-                MenuItem(
-                    title = "Kategori Sampah",
-                    description = "Kelola jenis sampah & harga beli",
-                    icon = Icons.Outlined.Category,
-                    route = Routes.KATEGORI
-                )
-            )
+    val items = listOf(
+        MenuItem(
+            title = "Kategori Sampah",
+            description = "Kelola jenis sampah & harga beli",
+            icon = Icons.Outlined.Category,
+            route = Routes.KATEGORI
         ),
-        MenuGroup(
+        MenuItem(
             title = "Keuangan",
-            items = listOf(
-                MenuItem(
-                    title = "Pembagian Hasil Tahunan",
-                    description = "Porsi pengelola 2% & nasabah 98%",
-                    icon = Icons.Outlined.PieChart,
-                    route = Routes.PEMBAGIAN
-                )
-            )
+            description = "Saldo nasabah & kasbon",
+            icon = Icons.Outlined.PieChart,
+            route = Routes.KEUANGAN
         ),
-        MenuGroup(
-            title = "Sistem",
-            items = listOf(
-                MenuItem(
-                    title = "Laporan",
-                    description = "Rekap setoran, penjualan, & pembagian hasil",
-                    icon = Icons.Outlined.Assessment,
-                    route = Routes.LAPORAN
-                ),
-                MenuItem(
-                    title = "Pengaturan",
-                    description = "Profil bank sampah, pengelola, & backup",
-                    icon = Icons.Default.Settings,
-                    route = Routes.PENGATURAN
-                )
-            )
+        MenuItem(
+            title = "Laporan",
+            description = "Rekap setoran, penjualan, & pembagian hasil",
+            icon = Icons.Outlined.Assessment,
+            route = Routes.LAPORAN
+        ),
+        MenuItem(
+            title = "Pengaturan",
+            description = "Profil bank sampah, pengelola, & backup",
+            icon = Icons.Default.Settings,
+            route = Routes.PENGATURAN
         )
     )
 
@@ -112,28 +91,15 @@ fun MoreMenuScreen(navController: NavHostController) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Akses pengelolaan data, penjualan BSB, pembagian hasil, dan laporan.",
+                        text = "Akses pengelolaan data, keuangan, dan laporan.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            groups.forEach { group ->
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = group.title,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        MenuCard(
-                            items = group.items,
-                            onNavigate = { navController.navigate(it) }
-                        )
-                    }
-                }
+            item {
+                MenuCard(items = items, onNavigate = { navController.navigate(it) })
             }
         }
     }

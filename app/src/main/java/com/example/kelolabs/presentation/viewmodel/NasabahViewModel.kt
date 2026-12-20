@@ -16,11 +16,12 @@ data class NasabahDetailState(
     val setoran: List<DetailSetoranDenganInfo> = emptyList(),
     val totalBeratGram: Long = 0,
     val totalTabungan: Long = 0L,      // kotor, sebelum potongan
+    val sisaBawa: Long = 0L,
     val nilaiPerSetoran: Map<Long, Long> = emptyMap(),
     val persenPengelola: Int = 2
 ) {
     val potongan: Long get() = totalTabungan * persenPengelola / 100
-    val tabunganBersih: Long get() = totalTabungan - potongan
+    val tabunganBersih: Long get() = totalTabungan - potongan + sisaBawa
 }
 
 class NasabahViewModel(
@@ -41,6 +42,7 @@ class NasabahViewModel(
     private var detailJob: Job? = null
     private var nilaiJob: Job? = null
     private var tabunganJob: Job? = null
+    private var sisaBawaJob: Job? = null
     private var persenJob: Job? = null
     private var nasabahJob: Job? = null
 
@@ -49,6 +51,9 @@ class NasabahViewModel(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _saveSuccess = MutableStateFlow(false)
+    val saveSuccess: StateFlow<Boolean> = _saveSuccess.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -102,6 +107,12 @@ class NasabahViewModel(
                 _detail.update { it.copy(totalTabungan = total) }
             }
         }
+        sisaBawaJob?.cancel()
+        sisaBawaJob = viewModelScope.launch {
+            repository.observeSisaBawaTotal(id).collect { sisa ->
+                _detail.update { it.copy(sisaBawa = sisa) }
+            }
+        }
         persenJob?.cancel()
         persenJob = viewModelScope.launch {
             repository.observePersenPengelola().collect { persen ->
@@ -118,18 +129,20 @@ class NasabahViewModel(
 
     fun tambahNasabah(
         nama: String,
-        nik: Long?,
+        nik: String?,
         dtks: Boolean,
         rt: Int,
         rw: Int,
         alamat: String?,
         noHp: String?
     ) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 repository.tambahNasabah(nama, nik, dtks, rt, rw, alamat, noHp)
                 _error.value = null
+                _saveSuccess.value = true
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {
@@ -141,7 +154,7 @@ class NasabahViewModel(
     fun ubahNasabah(
         id: Long,
         nama: String,
-        nik: Long?,
+        nik: String?,
         dtks: Boolean,
         rt: Int,
         rw: Int,
@@ -149,11 +162,13 @@ class NasabahViewModel(
         noHp: String?
     )
     {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 repository.ubahNasabah(id, nama, nik, dtks, rt, rw, alamat, noHp)
                 _error.value = null
+                _saveSuccess.value = true
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {
@@ -163,8 +178,9 @@ class NasabahViewModel(
     }
 
     fun nonaktifkanNasabah(id: Long) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
-            _isLoading.value = true
             try {
                 repository.nonaktifkanNasabah(id)
                 _error.value = null
@@ -177,17 +193,23 @@ class NasabahViewModel(
     }
 
     fun aktifkanNasabah(id: Long) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
             try {
                 repository.aktifkanNasabah(id)
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
     fun hapusNasabah(id: Long, onSuccess: () -> Unit) {
+        if (_isLoading.value) return
+        _isLoading.value = true
         viewModelScope.launch {
             try {
                 repository.hapusNasabah(id)
@@ -195,11 +217,17 @@ class NasabahViewModel(
                 onSuccess()
             } catch (e: Exception) {
                 _error.value = e.message
+            } finally {
+                _isLoading.value = false
             }
         }
     }
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun consumeSaveSuccess() {
+        _saveSuccess.value = false
     }
 }

@@ -44,6 +44,9 @@ class PembagianViewModel(
     private val _isBerhasil = MutableStateFlow(false)
     val isBerhasil: StateFlow<Boolean> = _isBerhasil.asStateFlow()
 
+    private val _sisaBawaSebelum = MutableStateFlow(0L)
+    val sisaBawaSebelum: StateFlow<Long> = _sisaBawaSebelum.asStateFlow()
+
     init {
         loadPeriode()
         muatTahunPenjualan()
@@ -131,11 +134,19 @@ class PembagianViewModel(
         }
     }
 
-    fun catatPembayaran(pembagianId: Long) {
+    fun muatSisaBawaSebelum(nasabahId: Long, tahun: Int) {
+        _sisaBawaSebelum.value = 0L
+        viewModelScope.launch {
+            _sisaBawaSebelum.value = runCatching { manager.getSisaBawaSebelumTahun(nasabahId, tahun) }
+                .getOrDefault(0L)
+        }
+    }
+
+    fun catatPembayaran(pembagianId: Long, jumlahDiambil: Long) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                manager.catatPembayaran(pembagianId)
+                manager.catatPembayaran(pembagianId, jumlahDiambil)
                 _error.value = null
             } catch (e: Exception) {
                 _error.value = e.message

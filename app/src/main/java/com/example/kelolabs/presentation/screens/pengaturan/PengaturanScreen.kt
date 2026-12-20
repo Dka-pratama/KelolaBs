@@ -1,5 +1,7 @@
 package com.example.kelolabs.presentation.screens.pengaturan
 
+import android.app.Activity
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,6 +78,8 @@ fun PengaturanScreen(
     var showPengelola by remember { mutableStateOf(false) }
     var showBagiHasil by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
+    var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val restoreSelesai by viewModel.restoreSelesai.collectAsState()
 
     val eksporLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -83,13 +87,22 @@ fun PengaturanScreen(
 
     val imporLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.restoreDari(it) } }
+    ) { uri -> uri?.let { pendingRestoreUri = it } }
 
     LaunchedEffect(pesan) {
         pesan?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.clearPesan()
         }
+    }
+
+    fun restartApp() {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        }
+        if (intent != null) context.startActivity(intent)
+        (context as? Activity)?.finishAffinity()
+        Runtime.getRuntime().exit(0)
     }
 
     if (showProfil) {
@@ -129,28 +142,68 @@ fun PengaturanScreen(
 
     if (showRestore) {
         AlertDialog(
-            onDismissRequest = { showRestore = false },
+            onDismissRequest = { if (!sedangProses) showRestore = false },
             title = { Text("Restore Data") },
             text = {
                 Text(
                     "Data saat ini akan diganti dengan backup terakhir. Cadangan pengaman dibuat " +
-                        "otomatis sebelum data ditimpa. Aplikasi akan ditutup setelah restore berhasil."
+                        "otomatis sebelum data ditimpa. Setelah restore berhasil, aplikasi akan ditutup lalu dibuka kembali."
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showRestore = false
-                    viewModel.restoreLokal()
-                }) { Text("Restore") }
+                TextButton(
+                    onClick = {
+                        showRestore = false
+                        viewModel.restoreLokal()
+                    },
+                    enabled = !sedangProses
+                ) { Text("OK, Restore") }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { showRestore = false }) { Text("Batal") }
+                    TextButton(onClick = { showRestore = false }, enabled = !sedangProses) { Text("Batal") }
                     TextButton(onClick = {
                         showRestore = false
                         imporLauncher.launch(arrayOf("*/*"))
-                    }) { Text("Pilih file") }
+                    }, enabled = !sedangProses) { Text("Pilih file") }
                 }
+            }
+        )
+    }
+
+    pendingRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { if (!sedangProses) pendingRestoreUri = null },
+            title = { Text("Restore dari File") },
+            text = {
+                Text(
+                    "Data saat ini akan diganti dengan file backup yang dipilih. Cadangan pengaman dibuat " +
+                        "otomatis. Setelah restore berhasil, aplikasi akan ditutup lalu dibuka kembali."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val target = uri
+                        pendingRestoreUri = null
+                        viewModel.restoreDari(target)
+                    },
+                    enabled = !sedangProses
+                ) { Text("OK, Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }, enabled = !sedangProses) { Text("Batal") }
+            }
+        )
+    }
+
+    if (restoreSelesai) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Restore Berhasil") },
+            text = { Text("Data berhasil dipulihkan. Aplikasi akan dibuka kembali.") },
+            confirmButton = {
+                TextButton(onClick = { restartApp() }) { Text("OK") }
             }
         )
     }

@@ -260,7 +260,7 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                     Text(
                         text = listOfNotNull(
                             nasabah.alamat?.takeIf { it.isNotBlank() },
-                            "RT ${nasabah.rt} / RW ${nasabah.rw}"
+                            "RT ${"%03d".format(nasabah.rt)} / RW ${"%03d".format(nasabah.rw)}"
                         ).joinToString(", "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -290,7 +290,7 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                     modifier = Modifier.weight(1f)
                 )
                 StatColumn(
-                    label = "Tabungan (setelah potongan)",
+                    label = "Saldo tersedia",
                     value = CurrencyFormatter.format(detail.tabunganBersih),
                     modifier = Modifier.weight(1f)
                 )
@@ -306,7 +306,8 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                     "Potongan pengelola (${detail.persenPengelola}%)",
                     "- " + CurrencyFormatter.format(detail.potongan)
                 )
-                InfoRow("NIK", nasabah.nik?.toString() ?: "-")
+                InfoRow("Sisa bawa belum terpakai", CurrencyFormatter.format(detail.sisaBawa))
+                InfoRow("NIK", nasabah.nik.orEmpty().ifBlank { "-" })
                 InfoRow("DTKS", if (nasabah.dtks) "Ya" else "Tidak")
                 InfoRow("Status", if (nasabah.isActive) "Aktif" else "Nonaktif")
             }

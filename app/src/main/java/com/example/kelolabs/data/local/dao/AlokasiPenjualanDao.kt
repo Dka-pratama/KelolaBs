@@ -45,8 +45,32 @@ interface AlokasiPenjualanDao {
         JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id
         WHERE ap.nasabahId = :nasabahId
         AND pb.status = 'COMPLETED'
+        AND NOT EXISTS (
+            SELECT 1 FROM pembagian_tahunan ptb
+            JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+            WHERE ptb.nasabahId = ap.nasabahId
+              AND ptb.statusPembayaran = 'PAID'
+              AND pr.tahun = CAST(strftime('%Y', datetime(pb.tanggal / 1000, 'unixepoch', 'localtime')) AS INTEGER)
+        )
     """)
-    fun getTotalTabungan(nasabahId: Long): Flow<Long>
+    fun getTabunganBelumDibagi(nasabahId: Long): Flow<Long>
+
+    @Query("""
+        SELECT COALESCE(SUM(ap.nilaiRupiah), 0)
+        FROM alokasi_penjualan ap
+        JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
+        JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id
+        WHERE ap.nasabahId = :nasabahId
+        AND pb.status = 'COMPLETED'
+        AND NOT EXISTS (
+            SELECT 1 FROM pembagian_tahunan ptb
+            JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+            WHERE ptb.nasabahId = ap.nasabahId
+              AND ptb.statusPembayaran = 'PAID'
+              AND pr.tahun = CAST(strftime('%Y', datetime(pb.tanggal / 1000, 'unixepoch', 'localtime')) AS INTEGER)
+        )
+    """)
+    suspend fun getTabunganBelumDibagiOnce(nasabahId: Long): Long
 
     @Query("""
     SELECT ap.detailSetoranId AS detailSetoranId, ap.nilaiRupiah AS nilaiRupiah

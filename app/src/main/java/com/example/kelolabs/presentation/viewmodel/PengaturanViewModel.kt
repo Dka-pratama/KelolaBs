@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.system.exitProcess
 
 class PengaturanViewModel(
     private val repository: PengaturanRepository,
@@ -27,6 +26,9 @@ class PengaturanViewModel(
 
     private val _sedangProses = MutableStateFlow(false)
     val sedangProses: StateFlow<Boolean> = _sedangProses.asStateFlow()
+
+    private val _restoreSelesai = MutableStateFlow(false)
+    val restoreSelesai: StateFlow<Boolean> = _restoreSelesai.asStateFlow()
 
     init {
         viewModelScope.launch { runCatching { repository.get() } }
@@ -111,8 +113,7 @@ class PengaturanViewModel(
             _sedangProses.value = true
             try {
                 backupManager.restore()
-                // Database sudah ditutup dan ditimpa; proses harus restart.
-                exitProcess(0)
+                _restoreSelesai.value = true
             } catch (e: Exception) {
                 _pesan.value = "Restore gagal: ${e.message}"
                 _sedangProses.value = false
@@ -125,7 +126,7 @@ class PengaturanViewModel(
             _sedangProses.value = true
             try {
                 backupManager.restoreDari(uri)
-                exitProcess(0)
+                _restoreSelesai.value = true
             } catch (e: Exception) {
                 _pesan.value = "Restore gagal: ${e.message}"
                 _sedangProses.value = false

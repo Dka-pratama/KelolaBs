@@ -30,18 +30,23 @@ interface PembagianTahunanDao {
     fun getByNasabah(nasabahId: Long): Flow<List<PembagianDenganNasabah>>
 
     @Query("""
-        UPDATE pembagian_tahunan 
-        SET statusPembayaran = 'PAID', tanggalPembayaran = :tanggal 
+        UPDATE pembagian_tahunan
+        SET statusPembayaran = 'PAID', tanggalPembayaran = :tanggal,
+            jumlahDiambil = :jumlahDiambil, sisaBawa = :sisaBawa
         WHERE id = :id
     """)
-    suspend fun updateStatusBayar(id: Long, tanggal: Long)
+    suspend fun updateStatusBayar(id: Long, tanggal: Long, jumlahDiambil: Long, sisaBawa: Long)
 
     @Query("""
         UPDATE pembagian_tahunan
-        SET statusPembayaran = 'UNPAID', tanggalPembayaran = NULL
+        SET statusPembayaran = 'UNPAID', tanggalPembayaran = NULL,
+            jumlahDiambil = 0, sisaBawa = 0
         WHERE id = :id
     """)
     suspend fun updateStatusBelumBayar(id: Long)
+
+    @Query("SELECT * FROM pembagian_tahunan WHERE id = :id")
+    suspend fun getById(id: Long): PembagianTahunanEntity?
 
     @Query("SELECT * FROM pembagian_tahunan WHERE periodeId = :periodeId")
     suspend fun getByPeriodeOnce(periodeId: Long): List<PembagianTahunanEntity>
@@ -52,6 +57,52 @@ interface PembagianTahunanDao {
         WHERE b.id = :pembagianId
     """)
     suspend fun getPeriodeStatus(pembagianId: Long): String?
+
+    // Sisa bawa mengikuti rantai pembagian: baca sisa dari tahun PAID terakhir
+    // sebelum tahun ini. Baris lama sengaja tidak diubah agar batal bayar bisa memulihkannya.
+    @Query("""
+        SELECT COALESCE((
+            SELECT ptb.sisaBawa
+            FROM pembagian_tahunan ptb
+            JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+            WHERE ptb.nasabahId = :nasabahId
+              AND ptb.statusPembayaran = 'PAID'
+              AND pr.tahun < :tahun
+            ORDER BY pr.tahun DESC, ptb.id DESC
+            LIMIT 1
+        ), 0)
+    """)
+    suspend fun getSisaBawaSebelumTahun(nasabahId: Long, tahun: Int): Long
+
+    // Saldo sisa yang sedang berjalan = sisa pada baris PAID terakhir.
+    @Query("""
+        SELECT COALESCE((
+            SELECT ptb.sisaBawa
+            FROM pembagian_tahunan ptb
+            JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+            WHERE ptb.nasabahId = :nasabahId AND ptb.statusPembayaran = 'PAID'
+            ORDER BY pr.tahun DESC, ptb.id DESC
+            LIMIT 1
+        ), 0)
+    """)
+    fun observeSisaBawaTotal(nasabahId: Long): Flow<Long>
+
+    @Query("""
+        SELECT pr.tahun FROM pembagian_tahunan ptb
+        JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+        WHERE ptb.id = :pembagianId
+    """)
+    suspend fun getTahunPembagian(pembagianId: Long): Int?
+
+    @Transaction
+    suspend fun bayarDenganSisaBawa(id: Long, tanggal: Long, jumlahDiambil: Long) {
+        val row = getById(id) ?: throw Exception("Pembagian tidak ditemukan")
+        val tahun = getTahunPembagian(id) ?: throw Exception("Periode tidak ditemukan")
+        val total = row.jumlahDiterima + getSisaBawaSebelumTahun(row.nasabahId, tahun)
+        if (jumlahDiambil < 0L) throw Exception("Jumlah diambil tidak boleh negatif")
+        if (jumlahDiambil > total) throw Exception("Jumlah diambil melebihi hak nasabah")
+        updateStatusBayar(id, tanggal, jumlahDiambil, total - jumlahDiambil)
+    }
 
     @Query("DELETE FROM pembagian_tahunan WHERE periodeId = :periodeId")
     suspend fun hapusByPeriode(periodeId: Long)
@@ -70,10 +121,24 @@ interface PembagianTahunanDao {
                     ?.let { a ->
                         baru.copy(
                             statusPembayaran = a.statusPembayaran,
-                            tanggalPembayaran = a.tanggalPembayaran
+                            tanggalPembayaran = a.tanggalPembayaran,
+                            jumlahDiambil = a.jumlahDiambil,
+                            sisaBawa = a.sisaBawa
                         )
                     } ?: baru
             }
         )
     }
+
+    @Query("""
+        SELECT COALESCE((
+            SELECT ptb.sisaBawa
+            FROM pembagian_tahunan ptb
+            JOIN periode_tahunan pr ON pr.id = ptb.periodeId
+            WHERE ptb.nasabahId = :nasabahId AND ptb.statusPembayaran = 'PAID'
+            ORDER BY pr.tahun DESC, ptb.id DESC
+            LIMIT 1
+        ), 0)
+    """)
+    suspend fun getSisaBawaTotalOnce(nasabahId: Long): Long
 }

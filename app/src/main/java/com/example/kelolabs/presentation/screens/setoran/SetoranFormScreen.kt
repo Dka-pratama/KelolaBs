@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -28,8 +34,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +65,15 @@ import com.example.kelolabs.presentation.viewmodel.KategoriViewModel
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
 import com.example.kelolabs.presentation.viewmodel.SetoranViewModel
 import com.example.kelolabs.utils.WeightFormatter
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.ChevronRight
+
+
 
 private data class BarisSetoran(
     val kategoriId: Long,
@@ -100,10 +114,21 @@ fun SetoranFormScreen(
     val kartuEdit by setoranViewModel.kartuEdit.collectAsState()
 
     var selectedNasabahId by remember { mutableStateOf<Long?>(null) }
-    var nasabahExpanded by remember { mutableStateOf(false) }
+    var pilihNasabah by remember { mutableStateOf(false) }
+    var cariNasabah by remember { mutableStateOf("") }
     var kategoriMenuExpanded by remember { mutableStateOf(false) }
     var alreadyFilled by remember { mutableStateOf(false) }
     val baris = remember { mutableStateListOf<BarisSetoran>() }
+
+    val nasabahFilter = remember(nasabahTersedia, cariNasabah) {
+        val q = cariNasabah.trim()
+        if (q.isBlank()) nasabahTersedia
+        else nasabahTersedia.filter {
+            it.nama.contains(q, ignoreCase = true) ||
+                it.rt.toString().contains(q) ||
+                it.rw.toString().contains(q)
+        }
+    }
 
     fun gramDari(row: BarisSetoran): Long =
         WeightFormatter.kgToGram(WeightFormatter.parseKg(row.beratText) ?: 0.0)
@@ -147,10 +172,10 @@ fun SetoranFormScreen(
 
     val namaNasabahTampil = if (modeEdit) {
         kartuEdit.firstOrNull()?.nasabah
-            ?.let { "${it.nama} (RT ${it.rt} / RW ${it.rw})" } ?: "Memuat..."
+            ?.let { "${it.nama} (RT ${"%03d".format(it.rt)} / RW ${"%03d".format(it.rw)})" } ?: "Memuat..."
     } else {
         nasabahAktif.find { it.id == selectedNasabahId }
-            ?.let { "${it.nama} (RT ${it.rt} / RW ${it.rw})" } ?: ""
+            ?.let { "${it.nama} (RT ${"%03d".format(it.rt)} / RW ${"%03d".format(it.rw)})" } ?: ""
     }
 
     Column(
@@ -190,23 +215,15 @@ fun SetoranFormScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        ExposedDropdownMenuBox(
-                            expanded = nasabahExpanded,
-                            onExpandedChange = { if (!modeEdit) nasabahExpanded = it }
-                        ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
                             OutlinedTextField(
                                 value = namaNasabahTampil,
                                 onValueChange = {},
                                 readOnly = true,
+                                enabled = true,
                                 placeholder = { Text("Pilih nasabah") },
-                                trailingIcon = {
-                                    if (!modeEdit) {
-                                        ExposedDropdownMenuDefaults.TrailingIcon(nasabahExpanded)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth(),
+                                trailingIcon = { if (!modeEdit) Icon(Icons.Default.Search, contentDescription = null) },
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -215,28 +232,129 @@ fun SetoranFormScreen(
                                     focusedBorderColor = MaterialTheme.colorScheme.primary
                                 )
                             )
-                            ExposedDropdownMenu(
-                                expanded = nasabahExpanded,
-                                onDismissRequest = { nasabahExpanded = false }
-                            ) {
-                                if (nasabahTersedia.isEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text("Semua nasabah aktif sudah ditambahkan") },
-                                        onClick = {},
-                                        enabled = false
-                                    )
-                                } else {
-                                    nasabahTersedia.forEach { nasabah ->
-                                        DropdownMenuItem(
-                                            text = { Text("${nasabah.nama} (RT ${nasabah.rt} / RW ${nasabah.rw})") },
-                                            onClick = {
-                                                selectedNasabahId = nasabah.id
-                                                nasabahExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
+                            if (!modeEdit) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clickable { pilihNasabah = true }
+                                )
                             }
+                        }
+                        if (pilihNasabah) {
+                            AlertDialog(
+                                onDismissRequest = { pilihNasabah = false; cariNasabah = "" },
+                                title = { Text("Pilih Nasabah") },
+                                text = {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedTextField(
+                                            value = cariNasabah,
+                                            onValueChange = { cariNasabah = it },
+                                            placeholder = { Text("Cari nama / RT / RW") },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        if (nasabahTersedia.isEmpty()) {
+                                            Text("Semua nasabah aktif sudah ditambahkan", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        } else if (nasabahFilter.isEmpty()) {
+                                            Text("Tidak ada hasil", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        } else {
+
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(max = 400.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                nasabahFilter.forEach { nasabah ->
+                                                    Card(
+                                                        onClick = {
+                                                            selectedNasabahId = nasabah.id
+                                                            pilihNasabah = false
+                                                            cariNasabah = ""
+                                                        },
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        colors = CardDefaults.cardColors(
+                                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                                        ),
+                                                        border = BorderStroke(
+                                                            1.dp,
+                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                        )
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                                        ) {
+                                                            // Avatar nasabah
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(50.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(
+                                                                        MaterialTheme.colorScheme.secondaryContainer
+                                                                    ),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Outlined.Person,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(27.dp),
+                                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                                )
+                                                            }
+
+                                                            // Informasi nasabah
+                                                            Column(
+                                                                modifier = Modifier.weight(1f),
+                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = nasabah.nama,
+                                                                    style = MaterialTheme.typography.titleMedium,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = MaterialTheme.colorScheme.onSurface
+                                                                )
+
+                                                                Row(
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Outlined.LocationOn,
+                                                                        contentDescription = null,
+                                                                        modifier = Modifier.size(15.dp),
+                                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    )
+
+                                                                    Text(
+                                                                        text = "RT ${"%03d".format(nasabah.rt)} · RW ${"%03d".format(nasabah.rw)}",
+                                                                        style = MaterialTheme.typography.bodyMedium,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    )
+                                                                }
+                                                            }
+
+                                                            // Indikator pilih
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.ChevronRight,
+                                                                contentDescription = "Pilih nasabah",
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {},
+                                dismissButton = { TextButton(onClick = { pilihNasabah = false; cariNasabah = "" }) { Text("Tutup") } }
+                            )
                         }
                     }
                 }

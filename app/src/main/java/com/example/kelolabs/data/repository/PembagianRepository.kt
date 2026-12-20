@@ -127,17 +127,22 @@ class PembagianRepository(
         )
     }
 
-    suspend fun catatPembayaran(pembagianId: Long) {
+    suspend fun catatPembayaran(pembagianId: Long, jumlahDiambil: Long) {
         pastikanPeriodeTerbuka(pembagianId)
-        pembagianDao.updateStatusBayar(
-            id = pembagianId,
-            tanggal = System.currentTimeMillis()
-        )
+        pembagianDao.bayarDenganSisaBawa(pembagianId, System.currentTimeMillis(), jumlahDiambil)
     }
 
     suspend fun batalkanPembayaran(pembagianId: Long) {
         pastikanPeriodeTerbuka(pembagianId)
         pembagianDao.updateStatusBelumBayar(pembagianId)
+    }
+
+    fun observeSisaBawaTotal(nasabahId: Long): kotlinx.coroutines.flow.Flow<Long> {
+        return pembagianDao.observeSisaBawaTotal(nasabahId)
+    }
+
+    suspend fun getSisaBawaSebelumTahun(nasabahId: Long, tahun: Int): Long {
+        return pembagianDao.getSisaBawaSebelumTahun(nasabahId, tahun)
     }
 
     // Periode tertutup = angka final, status bayar tidak boleh diubah lagi.

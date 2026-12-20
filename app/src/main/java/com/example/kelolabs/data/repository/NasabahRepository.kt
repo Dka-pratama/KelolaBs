@@ -1,5 +1,6 @@
 package com.example.kelolabs.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
 import com.example.kelolabs.data.entity.NilaiSetoran
@@ -14,7 +15,8 @@ class NasabahRepository(
     private val dao: NasabahDao,
     private val detailSetoranDao: DetailSetoranDao,
     private val alokasiDao: AlokasiPenjualanDao,
-    private val pengaturanDao: PengaturanDao
+    private val pengaturanDao: PengaturanDao,
+    private val pembagianDao: com.example.kelolabs.data.local.dao.PembagianTahunanDao
 ) {
 
     fun getAllNasabah(): Flow<List<NasabahEntity>> {
@@ -25,6 +27,8 @@ class NasabahRepository(
     fun getSemuaNasabah(): Flow<List<NasabahEntity>> {
         return dao.getAll()
     }
+
+    suspend fun getSemuaNasabahSekali(): List<NasabahEntity> = dao.getAllOnce()
 
     fun getSetoranNasabah(id: Long): Flow<List<DetailSetoranDenganInfo>> {
         return detailSetoranDao.getByNasabah(id)
@@ -44,7 +48,7 @@ class NasabahRepository(
 
     suspend fun tambahNasabah(
         nama: String,
-        nik: Long? = null,
+        nik: String? = null,
         dtks: Boolean = false,
         rt: Int,
         rw: Int,
@@ -52,25 +56,33 @@ class NasabahRepository(
         noHp: String? = null
     ): Long {
         if (nama.isBlank()) throw Exception("Nama tidak boleh kosong")
-        if (rt <= 0) throw Exception("RT tidak valid")
-        if (rw <= 0) throw Exception("RW tidak valid")
+        val nikFix = nik?.trim()
+        if (nikFix.isNullOrBlank() || nikFix.length != 16 || !nikFix.all { it.isDigit() }) {
+            throw Exception("NIK harus 16 digit")
+        }
+        if (rt !in 1..999) throw Exception("RT harus 1-3 digit")
+        if (rw !in 1..999) throw Exception("RW harus 1-3 digit")
 
         val entity = NasabahEntity(
             nama = nama.trim(),
-            nik = nik,
+            nik = nikFix,
             dtks = dtks,
             rt = rt,
             rw = rw,
             alamat = alamat?.trim(),
             noHp = noHp?.trim()
         )
-        return dao.insert(entity)
+        return try {
+            dao.insert(entity)
+        } catch (e: SQLiteConstraintException) {
+            throw Exception("NIK sudah terdaftar. Gunakan NIK lain.")
+        }
     }
 
     suspend fun ubahNasabah(
         id: Long,
         nama: String,
-        nik: Long?,
+        nik: String?,
         dtks: Boolean = false,
         rt: Int,
         rw: Int,
@@ -78,18 +90,28 @@ class NasabahRepository(
         noHp: String? = null
     ) {
         if (nama.isBlank()) throw Exception("Nama tidak boleh kosong")
+        val nikFix = nik?.trim()
+        if (nikFix.isNullOrBlank() || nikFix.length != 16 || !nikFix.all { it.isDigit() }) {
+            throw Exception("NIK harus 16 digit")
+        }
+        if (rt !in 1..999) throw Exception("RT harus 1-3 digit")
+        if (rw !in 1..999) throw Exception("RW harus 1-3 digit")
 
         val existing = dao.getById(id) ?: throw Exception("Nasabah tidak ditemukan")
         val updated = existing.copy(
             nama = nama.trim(),
-            nik = nik,
+            nik = nikFix,
             dtks = dtks,
             rt = rt,
             rw = rw,
             alamat = alamat?.trim(),
             noHp = noHp?.trim()
         )
-        dao.update(updated)
+        try {
+            dao.update(updated)
+        } catch (e: SQLiteConstraintException) {
+            throw Exception("NIK sudah terdaftar. Gunakan NIK lain.")
+        }
     }
 
     suspend fun nonaktifkanNasabah(id: Long) {
@@ -111,7 +133,11 @@ class NasabahRepository(
     }
 
     fun getTotalTabungan(id: Long): Flow<Long> {
-        return alokasiDao.getTotalTabungan(id)
+        return alokasiDao.getTabunganBelumDibagi(id)
+    }
+
+    fun observeSisaBawaTotal(id: Long): Flow<Long> {
+        return pembagianDao.observeSisaBawaTotal(id)
     }
 
     fun observePersenPengelola(): Flow<Int> {

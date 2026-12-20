@@ -168,7 +168,7 @@ internal fun SetoranCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${DateFormatter.formatTanggal(kartu.waktu)} • RT ${kartu.rt} / RW ${kartu.rw}",
+                        text = "${DateFormatter.formatTanggal(kartu.waktu)} • RT ${"%03d".format(kartu.rt)} / RW ${"%03d".format(kartu.rw)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

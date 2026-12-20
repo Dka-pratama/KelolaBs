@@ -28,7 +28,7 @@ class BackupManager(
     suspend fun backup(): Long = withContext(Dispatchers.IO) {
         checkpoint()
         val target = File(backupDir, "$PREFIX_BACKUP${stempel()}.db")
-        dbFile.copyTo(target, overwrite = true)
+        salinDbKe(target)
         rotasi(PREFIX_BACKUP, SIMPAN_BACKUP)
         target.lastModified()
     }
@@ -36,9 +36,17 @@ class BackupManager(
     // Ekspor ke lokasi pilihan pengguna (Downloads/Drive) lewat SAF.
     suspend fun ekspor(uri: Uri) = withContext(Dispatchers.IO) {
         checkpoint()
-        context.contentResolver.openOutputStream(uri)?.use { out ->
-            dbFile.inputStream().use { it.copyTo(out) }
-        } ?: throw Exception("Tidak bisa menulis ke lokasi yang dipilih")
+        val temp = File(context.cacheDir, "ekspor_${stempel()}.db")
+        try {
+            salinDbKe(temp)
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                temp.inputStream().use { it.copyTo(out) }
+            } ?: throw Exception("Tidak bisa menulis ke lokasi yang dipilih")
+        } finally {
+            temp.delete()
+            File(temp.path + "-wal").delete()
+            File(temp.path + "-shm").delete()
+        }
     }
 
     // Restore dari backup lokal terbaru.
@@ -66,7 +74,7 @@ class BackupManager(
         validasi(source)
         // Cadangan pengaman supaya restore yang salah tekan masih bisa dibalik.
         checkpoint()
-        dbFile.copyTo(File(backupDir, "$PREFIX_PENGAMAN${stempel()}.db"), overwrite = true)
+        salinDbKe(File(backupDir, "$PREFIX_PENGAMAN${stempel()}.db"))
         rotasi(PREFIX_PENGAMAN, SIMPAN_PENGAMAN)
         database.close()
         // RCTM (replace): salin ke file sementara di folder yang sama lalu rename.
@@ -75,8 +83,30 @@ class BackupManager(
         source.copyTo(temp, overwrite = true)
         File(dbFile.path + "-wal").delete()
         File(dbFile.path + "-shm").delete()
-        temp.renameTo(dbFile)
+        if (!temp.renameTo(dbFile)) {
+            temp.copyTo(dbFile, overwrite = true)
+            temp.delete()
+        }
         if (!dbFile.exists()) throw Exception("Restore gagal: file tidak bisa dituliskan")
+    }
+
+    // Salin lewat VACUUM INTO supaya hasil selalu 1 file DB utuh (tanpa -wal/-shm) + user_version benar.
+    // Fallback ke copy file untuk SQLite lama (Android < 10, API < 29).
+    private fun salinDbKe(target: File) {
+        if (target.exists()) target.delete()
+        File(target.path + "-wal").delete()
+        File(target.path + "-shm").delete()
+        try {
+            val escaped = target.absolutePath.replace("'", "''")
+            database.openHelper.writableDatabase.execSQL("VACUUM INTO '$escaped'")
+        } catch (_: Exception) {
+            checkpoint()
+            if (!dbFile.exists()) throw Exception("Database tidak ditemukan")
+            dbFile.copyTo(target, overwrite = true)
+        }
+        if (!target.exists() || target.length() == 0L) {
+            throw Exception("Gagal membuat file backup")
+        }
     }
 
     private fun validasi(file: File) {
@@ -90,9 +120,14 @@ class BackupManager(
                 if (it.moveToFirst()) it.getString(0) else null
             }
             if (hasil != "ok") throw Exception("File backup rusak")
+            val versi = db.version
             val versiTerbaru = database.openHelper.readableDatabase.version
-            if (db.version !in 1..versiTerbaru)
-                throw Exception("Versi file backup (v${db.version}) tidak didukung")
+            if (versi == 0) {
+                throw Exception("File bukan backup KelolaBS (database kosong/bukan file backup aplikasi ini)")
+            }
+            if (versi !in 1..versiTerbaru) {
+                throw Exception("Versi file backup (v$versi) tidak didukung (versi aplikasi v$versiTerbaru)")
+            }
         } finally {
             db.close()
         }

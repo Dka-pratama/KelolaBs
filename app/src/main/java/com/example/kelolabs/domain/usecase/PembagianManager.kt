@@ -62,13 +62,16 @@ class PembagianManager(
     }
 
     // Catat pembayaran ke satu nasabah
-    suspend fun catatPembayaran(pembagianId: Long) {
-        pembagianRepo.catatPembayaran(pembagianId)
+    suspend fun catatPembayaran(pembagianId: Long, jumlahDiambil: Long) {
+        pembagianRepo.catatPembayaran(pembagianId, jumlahDiambil)
     }
 
     suspend fun batalkanPembayaran(pembagianId: Long) {
         pembagianRepo.batalkanPembayaran(pembagianId)
     }
+
+    suspend fun getSisaBawaSebelumTahun(nasabahId: Long, tahun: Int): Long =
+        pembagianRepo.getSisaBawaSebelumTahun(nasabahId, tahun)
 
     suspend fun jumlahNasabahAktif(): Int = pembagianRepo.jumlahNasabahAktif()
 

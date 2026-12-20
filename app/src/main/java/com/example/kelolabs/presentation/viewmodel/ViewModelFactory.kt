@@ -24,6 +24,15 @@ class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory
             modelClass.isAssignableFrom(PembagianViewModel::class.java) ->
                 PembagianViewModel(app.pembagianManager) as T
 
+            modelClass.isAssignableFrom(KeuanganViewModel::class.java) ->
+                KeuanganViewModel(
+                    app.nasabahRepository,
+                    app.database.mutasiKasbonDao(),
+                    app.pengaturanRepository,
+                    app.database.alokasiPenjualanDao(),
+                    app.database.pembagianTahunanDao()
+                ) as T
+
             modelClass.isAssignableFrom(LaporanViewModel::class.java) ->
                 LaporanViewModel(app.laporanManager) as T
 

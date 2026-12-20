@@ -33,6 +33,8 @@ data class PembagianTahunanEntity (
     val nasabahId: Long,
     val totalKontribusi: Long,
     val jumlahDiterima: Long,
+    val jumlahDiambil: Long = 0L,
+    val sisaBawa: Long = 0L,
     val statusPembayaran: String = "UNPAID",
     val tanggalPembayaran: Long? = null,
 )

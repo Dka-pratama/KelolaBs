@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -59,10 +63,25 @@ fun PembagianScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val tahun by viewModel.tahunDipilih.collectAsState()
     val tahunPenjualan by viewModel.tahunPenjualan.collectAsState()
+    val sisaBawaSebelum by viewModel.sisaBawaSebelum.collectAsState()
     var showConfirmTutup by remember { mutableStateOf<Long?>(null) }
+    var bayarTarget by remember { mutableStateOf<PembagianDenganNasabah?>(null) }
+    var jumlahAmbilInput by remember { mutableStateOf("") }
 
     LaunchedEffect(tahun) {
         viewModel.muatTahun()
+    }
+
+    LaunchedEffect(bayarTarget) {
+        bayarTarget?.let { viewModel.muatSisaBawaSebelum(it.nasabah.id, tahun) }
+    }
+
+    // Isi default ikut sisa bawa yang baru dimuat, tetapi jangan menimpa input user.
+    LaunchedEffect(sisaBawaSebelum) {
+        val target = bayarTarget ?: return@LaunchedEffect
+        val dasar = target.pembagian.jumlahDiterima
+        val input = jumlahAmbilInput.filter { it.isDigit() }.toLongOrNull() ?: 0L
+        if (input == dasar) jumlahAmbilInput = (dasar + sisaBawaSebelum).toString()
     }
 
     val periode = periodeList.find { it.tahun == tahun }
@@ -83,6 +102,51 @@ fun PembagianScreen(
             },
             onDismiss = { showConfirmTutup = null },
             confirmText = "Tutup Periode"
+        )
+    }
+
+    bayarTarget?.let { item ->
+        val hak = item.pembagian.jumlahDiterima + sisaBawaSebelum
+        val ambil = jumlahAmbilInput.filter { it.isDigit() }.toLongOrNull() ?: 0L
+        val sisa = (hak - ambil).coerceAtLeast(0L)
+        val valid = ambil <= hak
+        AlertDialog(
+            onDismissRequest = { bayarTarget = null },
+            title = { Text("Bayar Pembagian") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(item.nasabah.nama, style = MaterialTheme.typography.titleMedium)
+                    Text("Hak bersih: ${CurrencyFormatter.format(item.pembagian.jumlahDiterima)}", style = MaterialTheme.typography.bodyMedium)
+                    if (sisaBawaSebelum > 0L) {
+                        Text("Sisa bawa tahun lalu: ${CurrencyFormatter.format(sisaBawaSebelum)}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text("Total bisa diambil: ${CurrencyFormatter.format(hak)}", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(
+                        value = jumlahAmbilInput,
+                        onValueChange = { jumlahAmbilInput = it.filter { c -> c.isDigit() } },
+                        label = { Text("Jumlah diambil (Rp)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = !valid,
+                        supportingText = {
+                            Text(if (!valid) "Melebihi hak nasabah" else "Sisa dibawa: ${CurrencyFormatter.format(sisa)}")
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.catatPembayaran(item.pembagian.id, ambil)
+                        bayarTarget = null
+                    },
+                    enabled = valid
+                ) { Text("Simpan pembayaran") }
+            },
+            dismissButton = {
+                TextButton(onClick = { bayarTarget = null }) { Text("Batal") }
+            }
         )
     }
 
@@ -224,7 +288,11 @@ fun PembagianScreen(
                                 item = item,
                                 beratGram = item.pembagian.totalKontribusi,
                                 terkunci = periode?.status == "CLOSED",
-                                onBayar = { viewModel.catatPembayaran(item.pembagian.id) },
+                                onBayar = {
+                                    viewModel.muatSisaBawaSebelum(item.nasabah.id, tahun)
+                                    bayarTarget = item
+                                    jumlahAmbilInput = item.pembagian.jumlahDiterima.toString()
+                                },
                                 onBatal = { viewModel.batalkanPembayaran(item.pembagian.id) }
                             )
                         }
@@ -318,7 +386,11 @@ private fun BarisPembagian(
     onBayar: () -> Unit,
     onBatal: () -> Unit
 ) {
-    val lunas = item.pembagian.statusPembayaran == "PAID"
+    val p = item.pembagian
+    val lunas = p.statusPembayaran == "PAID"
+    val legacyLunas = lunas && p.jumlahDiambil == 0L && p.sisaBawa == 0L
+    val diambil = if (legacyLunas) p.jumlahDiterima else p.jumlahDiambil
+    val sisaBawa = if (legacyLunas) 0L else p.sisaBawa
     val nomor = "NSB-" + item.nasabah.id.toString().padStart(3, '0')
     val sub = if (beratGram > 0) {
         "$nomor • ${WeightFormatter.formatRingkas(beratGram)}"
@@ -347,6 +419,13 @@ private fun BarisPembagian(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (lunas) {
+                Text(
+                    text = "Diambil ${CurrencyFormatter.format(diambil)} • Sisa bawa ${CurrencyFormatter.format(sisaBawa)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         Column(
@@ -354,7 +433,7 @@ private fun BarisPembagian(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = CurrencyFormatter.format(item.pembagian.jumlahDiterima),
+                text = CurrencyFormatter.format(p.jumlahDiterima),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -363,7 +442,7 @@ private fun BarisPembagian(
                 if (!lunas) {
                     TextButton(onClick = onBayar) {
                         Text(
-                            text = "Tandai lunas",
+                            text = "Bayar / ambil",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -371,7 +450,7 @@ private fun BarisPembagian(
                 } else {
                     TextButton(onClick = onBatal) {
                         Text(
-                            text = "Batalkan lunas",
+                            text = "Batalkan",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

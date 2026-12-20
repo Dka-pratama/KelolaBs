@@ -54,6 +54,7 @@ fun NasabahFormScreen(
     val selectedNasabah by viewModel.selectedNasabah.collectAsState()
     val error by viewModel.error.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val saveSuccess by viewModel.saveSuccess.collectAsState()
 
     var nama by remember { mutableStateOf("") }
     var nik by remember { mutableStateOf("") }
@@ -62,6 +63,7 @@ fun NasabahFormScreen(
     var alamat by remember { mutableStateOf("") }
     var noHp by remember { mutableStateOf("") }
     var dtks by remember { mutableStateOf(false) }
+    var submitRequested by remember { mutableStateOf(false) }
 
     // Kalau edit, isi form dengan data lama
     LaunchedEffect(nasabahId) {
@@ -73,20 +75,24 @@ fun NasabahFormScreen(
     LaunchedEffect(selectedNasabah) {
         selectedNasabah?.let { n ->
             nama = n.nama
-            nik = n.nik?.toString() ?: ""
-            rt = n.rt.toString()
-            rw = n.rw.toString()
+            nik = n.nik.orEmpty()
+            rt = n.rt.toString().padStart(3, '0')
+            rw = n.rw.toString().padStart(3, '0')
             alamat = n.alamat ?: ""
             noHp = n.noHp ?: ""
             dtks = n.dtks
         }
     }
 
-    // Kalau simpan berhasil, kembali
-    LaunchedEffect(isLoading) {
-        if (!isLoading && error == null && (nama.isNotBlank())) {
+    LaunchedEffect(saveSuccess) {
+        if (saveSuccess) {
+            viewModel.consumeSaveSuccess()
             navController.popBackStack()
         }
+    }
+
+    LaunchedEffect(isLoading, error) {
+        if (!isLoading && error != null) submitRequested = false
     }
 
     Scaffold(
@@ -131,12 +137,13 @@ fun NasabahFormScreen(
 
                         OutlinedTextField(
                             value = nik,
-                            onValueChange = { nik = it },
-                            label = { Text("NIK") },
-                            placeholder = { Text("Contoh: 3275012345670001") },
+                            onValueChange = { input -> nik = input.filter { it.isDigit() }.take(16) },
+                            label = { Text("NIK *") },
+                            placeholder = { Text("16 digit NIK") },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
+                            singleLine = true,
+                            supportingText = { Text("${nik.length}/16 digit") }
                         )
 
                         OutlinedTextField(
@@ -155,21 +162,23 @@ fun NasabahFormScreen(
                         ) {
                             OutlinedTextField(
                                 value = rt,
-                                onValueChange = { rt = it },
+                                onValueChange = { input -> rt = input.filter { it.isDigit() }.take(3) },
                                 label = { Text("RT *") },
-                                placeholder = { Text("04") },
+                                placeholder = { Text("004") },
                                 modifier = Modifier.weight(1f),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true
+                                singleLine = true,
+                                supportingText = { Text("3 digit, contoh: 004") }
                             )
                             OutlinedTextField(
                                 value = rw,
-                                onValueChange = { rw = it },
+                                onValueChange = { input -> rw = input.filter { it.isDigit() }.take(3) },
                                 label = { Text("RW *") },
-                                placeholder = { Text("06") },
+                                placeholder = { Text("006") },
                                 modifier = Modifier.weight(1f),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true
+                                singleLine = true,
+                                supportingText = { Text("3 digit, contoh: 006") }
                             )
                         }
 
@@ -211,33 +220,38 @@ fun NasabahFormScreen(
             item {
                 Button(
                     onClick = {
+                        if (submitRequested || isLoading) return@Button
+                        submitRequested = true
+                        val rtFix = rt.padStart(3, '0').toIntOrNull() ?: 0
+                        val rwFix = rw.padStart(3, '0').toIntOrNull() ?: 0
+                        val nikFix = nik.trim()
                         if (isEdit && nasabahId != null) {
                             viewModel.ubahNasabah(
                                 id = nasabahId,
                                 nama = nama,
-                                nik = nik.toLongOrNull(),
+                                nik = nikFix,
                                 dtks = dtks,
-                                rt = rt.toIntOrNull() ?: 0,
-                                rw = rw.toIntOrNull() ?: 0,
+                                rt = rtFix,
+                                rw = rwFix,
                                 alamat = alamat.ifBlank { null },
                                 noHp = noHp.ifBlank { null }
                             )
                         } else {
                             viewModel.tambahNasabah(
                                 nama = nama,
-                                nik = nik.toLongOrNull(),
+                                nik = nikFix,
                                 dtks = dtks,
-                                rt = rt.toIntOrNull() ?: 0,
-                                rw = rw.toIntOrNull() ?: 0,
+                                rt = rtFix,
+                                rw = rwFix,
                                 alamat = alamat.ifBlank { null },
                                 noHp = noHp.ifBlank { null }
                             )
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading
+                    enabled = !isLoading && !submitRequested
                 ) {
-                    if (isLoading) {
+                    if (isLoading || submitRequested) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,

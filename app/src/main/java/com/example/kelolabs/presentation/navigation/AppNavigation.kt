@@ -46,6 +46,7 @@ import com.example.kelolabs.presentation.screens.pembagian.LaporanPembagianScree
 import com.example.kelolabs.presentation.screens.laporan.LaporanScreen
 import com.example.kelolabs.presentation.screens.more_menu.MoreMenuScreen
 import com.example.kelolabs.presentation.screens.pengaturan.PengaturanScreen
+import com.example.kelolabs.presentation.screens.keuangan.KeuanganScreen
 
 import com.example.kelolabs.presentation.viewmodel.ViewModelFactory
 
@@ -66,6 +67,7 @@ object Routes {
     const val PENJUALAN_RIWAYAT = "penjualan_riwayat"
     const val PENJUALAN_RIWAYAT_DETAIL = "penjualan_riwayat/{penjualanId}"
     const val PEMBAGIAN = "pembagian"
+    const val KEUANGAN = "keuangan"
     const val LAPORAN_PEMBAGIAN = "laporan_pembagian"
     const val LAPORAN = "laporan"
     const val LAINNYA = "lainnya"
@@ -298,6 +300,16 @@ fun AppNavigation(factory: ViewModelFactory) {
 
             composable(Routes.PEMBAGIAN) { entry ->
                 PembagianScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.KEUANGAN) { entry ->
+                KeuanganScreen(
                     navController = navController,
                     viewModel = viewModel(
                         viewModelStoreOwner = entry,

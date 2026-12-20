@@ -37,9 +37,10 @@ val KATEGORI_SEED = listOf(
         AlokasiPenjualanEntity::class,
         PeriodeTahunanEntity::class,
         PembagianTahunanEntity::class,
+        MutasiKasbonEntity::class,
         PengaturanEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class BankSampahDatabase : RoomDatabase() {
@@ -53,6 +54,7 @@ abstract class BankSampahDatabase : RoomDatabase() {
     abstract fun alokasiPenjualanDao(): AlokasiPenjualanDao
     abstract fun periodeTahunanDao(): PeriodeTahunanDao
     abstract fun pembagianTahunanDao(): PembagianTahunanDao
+    abstract fun mutasiKasbonDao(): MutasiKasbonDao
     abstract fun pengaturanDao(): PengaturanDao
 
     companion object {
@@ -101,6 +103,64 @@ abstract class BankSampahDatabase : RoomDatabase() {
             }
         }
 
+        // v5: NIK teks + unik, sisa-bawa pembagian, dan ledger kasbon.
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // NIK: rebuild tabel agar tipe jadi TEXT (aman untuk awalan 0) + unique index.
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `nasabah_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nama` TEXT NOT NULL,
+                        `nik` TEXT,
+                        `dtks` INTEGER NOT NULL,
+                        `rt` INTEGER NOT NULL,
+                        `rw` INTEGER NOT NULL,
+                        `alamat` TEXT,
+                        `noHp` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        `isActive` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `nasabah_new` (id, nama, nik, dtks, rt, rw, alamat, noHp, createdAt, isActive)
+                    SELECT id, nama, CASE WHEN nik IS NULL THEN NULL ELSE CAST(nik AS TEXT) END, dtks, rt, rw, alamat, noHp, createdAt, isActive
+                    FROM `nasabah`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `nasabah`")
+                db.execSQL("ALTER TABLE `nasabah_new` RENAME TO `nasabah`")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_nasabah_nik` ON `nasabah` (`nik`)")
+
+                // Sisa ambil/bawa pembagian tahunan (#6).
+                db.execSQL("ALTER TABLE `pembagian_tahunan` ADD COLUMN `jumlahDiambil` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `pembagian_tahunan` ADD COLUMN `sisaBawa` INTEGER NOT NULL DEFAULT 0")
+
+                // Ledger kasbon (#7).
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `mutasi_kasbon` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `nasabahId` INTEGER NOT NULL,
+                        `tanggal` INTEGER NOT NULL,
+                        `jenis` TEXT NOT NULL,
+                        `nominal` INTEGER NOT NULL,
+                        `pembagianId` INTEGER,
+                        `catatan` TEXT,
+                        `createdAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`nasabahId`) REFERENCES `nasabah`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                        FOREIGN KEY(`pembagianId`) REFERENCES `pembagian_tahunan`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_mutasi_kasbon_nasabahId` ON `mutasi_kasbon` (`nasabahId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_mutasi_kasbon_pembagianId` ON `mutasi_kasbon` (`pembagianId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_mutasi_kasbon_nasabahId_tanggal` ON `mutasi_kasbon` (`nasabahId`, `tanggal`)")
+            }
+        }
+
         fun getInstance(context: Context): BankSampahDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -108,7 +168,7 @@ abstract class BankSampahDatabase : RoomDatabase() {
                     BankSampahDatabase::class.java,
                     "bank_sampah.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(object : RoomDatabase.Callback() {
                         // Seed hanya untuk instalasi baru (DB dibuat).
                         // Room sudah menjalankan onCreate di dalam transaksi,

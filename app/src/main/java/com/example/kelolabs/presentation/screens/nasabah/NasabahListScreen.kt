@@ -220,9 +220,9 @@ private fun NasabahRow(
                 )
                 Text(
                     text = if (muted) {
-                        "Nonaktif • RT ${nasabah.rt} / RW ${nasabah.rw}"
+                        "Nonaktif • RT ${"%03d".format(nasabah.rt)} / RW ${"%03d".format(nasabah.rw)}"
                     } else {
-                        "RT ${nasabah.rt} / RW ${nasabah.rw} • " +
+                        "RT ${"%03d".format(nasabah.rt)} / RW ${"%03d".format(nasabah.rw)} • " +
                             if (nasabah.dtks) "DTKS" else "Non-DTKS"
                     },
                     style = MaterialTheme.typography.labelSmall,
