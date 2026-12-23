@@ -3,6 +3,8 @@
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
+import com.example.kelolabs.data.entity.MutasiKasbonDenganNasabah
 import com.example.kelolabs.data.entity.MutasiKasbonEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -13,6 +15,10 @@ interface MutasiKasbonDao {
 
     @Query("SELECT * FROM mutasi_kasbon WHERE nasabahId = :nasabahId ORDER BY tanggal DESC, id DESC")
     fun getByNasabah(nasabahId: Long): Flow<List<MutasiKasbonEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM mutasi_kasbon ORDER BY tanggal DESC, id DESC")
+    fun getAllDenganNasabah(): Flow<List<MutasiKasbonDenganNasabah>>
 
     @Query("""
         SELECT
@@ -29,7 +35,4 @@ interface MutasiKasbonDao {
         FROM mutasi_kasbon WHERE nasabahId = :nasabahId
     """)
     suspend fun getSisaHutangOnce(nasabahId: Long): Long
-
-    @Query("SELECT * FROM mutasi_kasbon WHERE pembagianId = :pembagianId ORDER BY id DESC")
-    fun getByPembagian(pembagianId: Long): Flow<List<MutasiKasbonEntity>>
 }

@@ -2,6 +2,7 @@ package com.example.kelolabs.domain.usecase
 
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.PenjualanDenganDetail
+import com.example.kelolabs.data.repository.KategoriPenjualan
 import com.example.kelolabs.data.repository.PenjualanRepository
 import com.example.kelolabs.data.repository.SetoranRepository
 import kotlinx.coroutines.flow.Flow
@@ -25,75 +26,63 @@ class PenjualanManager(
                     kategoriId = kategori.id,
                     namaKategori = kategori.namaKategori,
                     hargaPerKg = kategori.hargaPerKg,
-                    totalBeratGram = setoranList.sumOf { it.detail.beratGram },
+                    totalBeratGram = setoranList.sumOf { it.detail.sisaBeratGram },
                     jumlahNasabah = setoranList.map { it.nasabah.id }.distinct().size,
                     setoranList = setoranList
                 )
             }
     }
 
-    // Hitung preview penjualan sebelum disimpan
-    fun hitungPreviewPenjualan(
-        stokTerpilih: List<StokKategori>,
-        hargaPerKategori: Map<Long, Long> // kategoriId → hargaPerKg
+    // Ringkasan sebelum simpan, memakai berat yang benar-benar dijual per kategori.
+    suspend fun hitungPreviewPenjualan(
+        beratDijualPerKategori: Map<Long, Long>,
+        hargaPerKategori: Map<Long, Long>
     ): PreviewPenjualan {
-        // Validasi semua kategori terpilih sudah ada harganya
-        for (stok in stokTerpilih) {
-            val harga = hargaPerKategori[stok.kategoriId]
-                ?: throw Exception("Harga ${stok.namaKategori} belum diisi")
-            if (harga <= 0)
-                throw Exception("Harga ${stok.namaKategori} harus lebih dari 0")
-        }
-
-        val items = stokTerpilih.map { stok ->
-            val hargaPerKg = hargaPerKategori[stok.kategoriId]!!
-            // Konversi gram ke kg untuk hitung subtotal
-            // beratGram / 1000 * hargaPerKg
-            // Pakai perkalian dulu baru bagi, hindari kehilangan presisi
-            val subtotal = stok.totalBeratGram * hargaPerKg / 1000L
-
+        val stok = getStokPerKategori().associateBy { it.kategoriId }
+        val items = beratDijualPerKategori.mapNotNull { (kategoriId, berat) ->
+            if (berat <= 0) return@mapNotNull null
+            val baris = stok[kategoriId] ?: throw Exception("Kategori tidak memiliki stok")
+            if (berat > baris.totalBeratGram)
+                throw Exception("Berat jual ${baris.namaKategori} melebihi stok")
+            val harga = hargaPerKategori[kategoriId]
+                ?: throw Exception("Harga ${baris.namaKategori} belum diisi")
+            if (harga <= 0) throw Exception("Harga ${baris.namaKategori} harus lebih dari 0")
             PreviewItem(
-                kategoriId = stok.kategoriId,
-                namaKategori = stok.namaKategori,
-                totalBeratGram = stok.totalBeratGram,
-                hargaPerKg = hargaPerKg,
-                subtotal = subtotal
+                kategoriId = kategoriId,
+                namaKategori = baris.namaKategori,
+                totalBeratGram = berat,
+                hargaPerKg = harga,
+                subtotal = berat * harga / 1000L
             )
         }
-
         return PreviewPenjualan(
             items = items,
             totalPenjualan = items.sumOf { it.subtotal }
         )
     }
 
-    // Simpan penjualan final
+    // Simpan penjualan final; alokasi dihitung repository dari sisa stok saat transaksi.
     suspend fun simpanPenjualan(
-        stokTerpilih: List<StokKategori>,
+        beratDijualPerKategori: Map<Long, Long>,
         hargaPerKategori: Map<Long, Long>,
         catatan: String? = null
     ): Long {
-        if (stokTerpilih.isEmpty())
+        if (beratDijualPerKategori.isEmpty() || beratDijualPerKategori.values.all { it <= 0 })
             throw Exception("Pilih minimal satu kategori")
 
-        val preview = hitungPreviewPenjualan(stokTerpilih, hargaPerKategori)
+        // Validasi ulang agar stok berubah antar-preview dan simpan tidak lolos.
+        hitungPreviewPenjualan(beratDijualPerKategori, hargaPerKategori)
         val nomorTransaksi = generateNomorTransaksi()
 
-        val kategoriPenjualan = stokTerpilih.map { stok ->
-            val item = preview.items.first { it.kategoriId == stok.kategoriId }
-            com.example.kelolabs.data.repository.KategoriPenjualan(
-                kategoriId = stok.kategoriId,
-                namaKategori = stok.namaKategori,
-                totalBeratGram = stok.totalBeratGram,
-                hargaPerKg = item.hargaPerKg,
-                subtotal = item.subtotal,
-                setoranTerlibat = stok.setoranList.map { info ->
-                    com.example.kelolabs.data.repository.SetoranTerlibat(
-                        detailSetoranId = info.detail.id,
-                        nasabahId = info.nasabah.id,
-                        beratGram = info.detail.beratGram
-                    )
-                }
+        val stok = getStokPerKategori().associateBy { it.kategoriId }
+        val kategoriPenjualan = beratDijualPerKategori.mapNotNull { (kategoriId, berat) ->
+            if (berat <= 0) return@mapNotNull null
+            val harga = hargaPerKategori[kategoriId] ?: return@mapNotNull null
+            KategoriPenjualan(
+                kategoriId = kategoriId,
+                namaKategori = stok.getValue(kategoriId).namaKategori,
+                beratDijualGram = berat,
+                hargaPerKg = harga
             )
         }
 
@@ -111,10 +100,6 @@ class PenjualanManager(
 
     suspend fun batalkanPenjualan(id: Long) {
         penjualanRepo.batalkanPenjualan(id)
-    }
-
-    suspend fun getPenjualanById(id: Long): PenjualanDenganDetail {
-        return penjualanRepo.getPenjualanById(id)
     }
 
     // Generate nomor transaksi otomatis — format: TRX-YYYYMMDD-XXXX

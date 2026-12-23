@@ -1,6 +1,5 @@
-﻿package com.example.kelolabs.presentation.screens.penjualan
+package com.example.kelolabs.presentation.screens.penjualan
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,11 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,7 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.PemisahDaftar
 import com.example.kelolabs.presentation.viewmodel.PenjualanViewModel
 import com.example.kelolabs.utils.CurrencyFormatter
 import com.example.kelolabs.utils.DateFormatter
@@ -105,12 +104,7 @@ fun KonfirmasiPenjualanScreen(
             error?.let { item { ErrorMessage(it) } }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
+                KartuDaftar {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -145,14 +139,9 @@ fun KonfirmasiPenjualanScreen(
             }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
-                    Column {
-                        data.items.forEachIndexed { index, item ->
+                KartuDaftar {
+                    data.items.forEachIndexed { index, item ->
+                        DaftarBaris(index) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -161,7 +150,7 @@ fun KonfirmasiPenjualanScreen(
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(item.namaKategori, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        "${WeightFormatter.formatRingkas(item.totalBeratGram)} × ${CurrencyFormatter.format(item.hargaPerKg)}/kg",
+                                        "${WeightFormatter.format(item.totalBeratGram)} × ${CurrencyFormatter.format(item.hargaPerKg)}/kg",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -172,27 +161,19 @@ fun KonfirmasiPenjualanScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                            if (index < data.items.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            }
                         }
                     }
                 }
             }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
+                KartuDaftar {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Total Berat Keluar", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(WeightFormatter.formatRingkas(totalBerat), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(WeightFormatter.format(totalBerat), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                        PemisahDaftar()
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Total Penerimaan", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                             Text(CurrencyFormatter.format(data.totalPenjualan), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)

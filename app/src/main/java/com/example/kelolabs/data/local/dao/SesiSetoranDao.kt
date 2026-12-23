@@ -1,12 +1,9 @@
-
 package com.example.kelolabs.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Update
-import com.example.kelolabs.data.entity.SesiDenganDetail
 import com.example.kelolabs.data.entity.SesiSetoranEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -24,10 +21,6 @@ interface SesiSetoranDao {
 
     @Query("SELECT * FROM sesi_setoran WHERE id = :id")
     suspend fun getById(id: Long): SesiSetoranEntity?
-
-    @Transaction
-    @Query("SELECT * FROM sesi_setoran WHERE id = :id")
-    suspend fun getSesiDenganDetail(id: Long): SesiDenganDetail?
 
     @Query("UPDATE sesi_setoran SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String)

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.kelolabs.data.local.dao.AlokasiPenjualanDao
 import com.example.kelolabs.data.local.dao.MutasiKasbonDao
 import com.example.kelolabs.data.local.dao.PembagianTahunanDao
+import com.example.kelolabs.data.local.dao.PenjualanBsbDao
 import com.example.kelolabs.data.repository.NasabahRepository
 import com.example.kelolabs.data.repository.PengaturanRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ data class RingkasanKasbonNasabah(
 )
 
 data class KeuanganState(
+    val totalPenjualan: Long = 0L,
     val totalSaldoNasabah: Long = 0L,
     val totalKasbonDiLuar: Long = 0L,
     val daftarSaldo: List<RingkasanSaldoNasabah> = emptyList(),
@@ -38,7 +40,8 @@ class KeuanganViewModel(
     private val mutasiKasbonDao: MutasiKasbonDao,
     private val pengaturanRepo: PengaturanRepository,
     private val alokasiDao: AlokasiPenjualanDao,
-    private val pembagianDao: PembagianTahunanDao
+    private val pembagianDao: PembagianTahunanDao,
+    private val penjualanDao: PenjualanBsbDao
 ) : ViewModel() {
     private val _state = MutableStateFlow(KeuanganState())
     val state = _state.asStateFlow()
@@ -58,15 +61,17 @@ class KeuanganViewModel(
                 for (n in nasabah) {
                     val tabungan = alokasiDao.getTabunganBelumDibagiOnce(n.id)
                     val sisaBawa = pembagianDao.getSisaBawaTotalOnce(n.id)
-                    val saldo = tabungan - (tabungan * persen / 100) + sisaBawa
+                    val hutang = mutasiKasbonDao.getSisaHutangOnce(n.id)
+                    // Saldo bisa negatif bila kasbon melebihi tabungan.
+                    val saldo = tabungan - (tabungan * persen / 100) + sisaBawa - hutang
                     totalSaldo += saldo
                     saldoList += RingkasanSaldoNasabah(n.id, n.nama, saldo)
 
-                    val hutang = mutasiKasbonDao.getSisaHutangOnce(n.id)
                     totalKasbon += hutang
                     if (hutang != 0L) kasbonList += RingkasanKasbonNasabah(n.id, n.nama, hutang)
                 }
                 KeuanganState(
+                    totalPenjualan = penjualanDao.getTotalPenjualan(),
                     totalSaldoNasabah = totalSaldo,
                     totalKasbonDiLuar = totalKasbon,
                     daftarSaldo = saldoList.sortedByDescending { it.saldo },

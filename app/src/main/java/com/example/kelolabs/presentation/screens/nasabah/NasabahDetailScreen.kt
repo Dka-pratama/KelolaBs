@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.nasabah
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,20 +13,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,12 +49,18 @@ import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.data.entity.NasabahEntity
 import com.example.kelolabs.presentation.components.ConfirmDialog
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.components.InfoRow
+import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.PemisahDaftar
+import com.example.kelolabs.presentation.components.TombolFab
 import com.example.kelolabs.presentation.navigation.navigateToNasabahEdit
 import com.example.kelolabs.presentation.viewmodel.NasabahDetailState
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
-import com.example.kelolabs.utils.*
+import com.example.kelolabs.utils.CurrencyFormatter
+import com.example.kelolabs.utils.DateFormatter
+import com.example.kelolabs.utils.WeightFormatter
 
 
 private data class TransaksiSetoran(
@@ -75,6 +84,10 @@ fun NasabahDetailScreen(
     val error by viewModel.error.collectAsState()
     var showConfirmNonaktif by remember { mutableStateOf(false) }
     var showConfirmHapus by remember { mutableStateOf(false) }
+    var showKasbon by remember { mutableStateOf(false) }
+    var kasbonText by remember { mutableStateOf("") }
+    var showBayar by remember { mutableStateOf(false) }
+    var bayarText by remember { mutableStateOf("") }
 
     LaunchedEffect(nasabahId) {
         nasabahId?.let { viewModel.pilihNasabah(it) }
@@ -107,14 +120,68 @@ fun NasabahDetailScreen(
         )
     }
 
+    if (showKasbon && nasabahId != null) {
+        val nominal = kasbonText.toLongOrNull() ?: 0L
+        NominalSheet(
+            judul = "Isi Kasbon",
+            nilai = kasbonText,
+            onNilaiChange = { kasbonText = it },
+            onDismiss = { showKasbon = false; kasbonText = "" },
+            onSimpan = {
+                if (nominal > 0L) {
+                    viewModel.tambahKasbon(nasabahId, nominal)
+                    showKasbon = false
+                    kasbonText = ""
+                }
+            },
+            enabled = nominal > 0L
+        )
+    }
+
+    if (showBayar && nasabahId != null) {
+        val nominal = bayarText.toLongOrNull() ?: 0L
+        NominalSheet(
+            judul = "Bayar Hutang",
+            info = "Sisa hutang: ${CurrencyFormatter.format(detail.kasbon)}",
+            nilai = bayarText,
+            onNilaiChange = { bayarText = it },
+            onDismiss = { showBayar = false; bayarText = "" },
+            onSimpan = {
+                if (nominal in 1..detail.kasbon) {
+                    viewModel.bayarHutang(nasabahId, nominal)
+                    showBayar = false
+                    bayarText = ""
+                }
+            },
+            enabled = nominal in 1..detail.kasbon
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (nasabahId != null) {
-                FloatingActionButton(
-                    onClick = { navController.navigateToNasabahEdit(nasabahId) }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit")
+                    TombolFab(
+                        onClick = { showBayar = true },
+                        text = "Bayar Hutang",
+                        icon = Icons.Default.CheckCircle
+                    )
+                    TombolFab(
+                        onClick = { showKasbon = true },
+                        text = "Kasbon",
+                        icon = Icons.Default.Payments
+                    )
+                    TombolFab(
+                        onClick = { navController.navigateToNasabahEdit(nasabahId) },
+                        text = "Edit",
+                        icon = Icons.Default.Edit,
+                        containerColor = Color(0xFF1565C0),
+                        contentColor = Color.White
+                    )
                 }
             }
         }
@@ -214,17 +281,61 @@ fun NasabahDetailScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NominalSheet(
+    judul: String,
+    nilai: String,
+    onNilaiChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSimpan: () -> Unit,
+    enabled: Boolean,
+    info: String? = null
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = judul,
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (info != null) {
+                Text(
+                    text = info,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            OutlinedTextField(
+                value = nilai,
+                onValueChange = { input -> onNilaiChange(input.filter(Char::isDigit)) },
+                label = { Text("Nominal (Rp)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            )
+            Button(
+                onClick = onSimpan,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Simpan")
+            }
+        }
+    }
+}
+
 @Composable
 private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,9 +387,7 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                 }
             }
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -286,7 +395,7 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
             ) {
                 StatColumn(
                     label = "Total Berat Setoran",
-                    value = WeightFormatter.formatRingkas(detail.totalBeratGram),
+                    value = WeightFormatter.format(detail.totalBeratGram),
                     modifier = Modifier.weight(1f)
                 )
                 StatColumn(
@@ -294,17 +403,19 @@ private fun ProfileCard(nasabah: NasabahEntity, detail: NasabahDetailState) {
                     value = CurrencyFormatter.format(detail.tabunganBersih),
                     modifier = Modifier.weight(1f)
                 )
+                StatColumn(
+                    label = "Kasbon",
+                    value = CurrencyFormatter.format(detail.kasbon),
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                InfoRow("Tabungan kotor", CurrencyFormatter.format(detail.totalTabungan))
                 InfoRow(
-                    "Potongan pengelola (${detail.persenPengelola}%)",
-                    "- " + CurrencyFormatter.format(detail.potongan)
+                    "Tabungan",
+                    CurrencyFormatter.format(detail.totalTabungan - detail.potongan)
                 )
                 InfoRow("Sisa bawa belum terpakai", CurrencyFormatter.format(detail.sisaBawa))
                 InfoRow("NIK", nasabah.nik.orEmpty().ifBlank { "-" })
@@ -339,15 +450,7 @@ private fun StatColumn(
 
 @Composable
 private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         if (transaksi.isEmpty()) {
             Text(
                 text = "Belum ada setoran",
@@ -356,8 +459,8 @@ private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
                 modifier = Modifier.padding(16.dp)
             )
         } else {
-            Column {
-                transaksi.forEachIndexed { index, item ->
+            transaksi.forEachIndexed { index, item ->
+                DaftarBaris(index) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -381,7 +484,7 @@ private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "+${WeightFormatter.formatRingkas(item.beratGram)}",
+                                text = "+${WeightFormatter.format(item.beratGram)}",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -397,18 +500,12 @@ private fun RiwayatCard(transaksi: List<TransaksiSetoran>) {
                             )
                         }
                     }
-                    if (index != transaksi.lastIndex) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
-                    }
                 }
             }
         }
     }
 }
 
-// Satu transaksi = satu sesi setoran (bisa berisi beberapa kategori).
 private fun kelompokkanSetoran(
     setoran: List<DetailSetoranDenganInfo>,
     nilai: Map<Long, Long>

@@ -40,6 +40,7 @@ data class DetailSetoranEntity (
     val nasabahId: Long,
     val kategoriId: Long,
     val beratGram: Long,
+    val sisaBeratGram: Long,
     val status: String = "AVAILABLE",
     val createdAt: Long = System.currentTimeMillis()
 )

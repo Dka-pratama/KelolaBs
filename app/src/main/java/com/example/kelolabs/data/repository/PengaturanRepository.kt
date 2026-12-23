@@ -41,6 +41,12 @@ class PengaturanRepository(private val dao: PengaturanDao) {
         dao.updateTheme(mode)
     }
 
+    suspend fun ubahSkalaUkuran(skala: Float) {
+        if (skala !in 0.7f..1.5f) throw Exception("Skala ukuran tidak valid")
+        val current = get()
+        dao.update(current.copy(skalaUkuran = skala))
+    }
+
     suspend fun ubahPersentase(persen: Int) {
         if (persen !in 0..100) throw Exception("Persentase harus 0 sampai 100")
         get()

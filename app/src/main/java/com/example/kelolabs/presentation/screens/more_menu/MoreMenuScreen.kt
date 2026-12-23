@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.more_menu
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.PieChart
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,11 +30,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.AppHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
+import com.example.kelolabs.presentation.components.KartuDaftar
 import com.example.kelolabs.presentation.navigation.Routes
 
 private data class MenuItem(
     val title: String,
-    val description: String,
     val icon: ImageVector,
     val route: String
 )
@@ -47,25 +45,26 @@ fun MoreMenuScreen(navController: NavHostController) {
     val items = listOf(
         MenuItem(
             title = "Kategori Sampah",
-            description = "Kelola jenis sampah & harga beli",
             icon = Icons.Outlined.Category,
             route = Routes.KATEGORI
         ),
         MenuItem(
             title = "Keuangan",
-            description = "Saldo nasabah & kasbon",
             icon = Icons.Outlined.PieChart,
             route = Routes.KEUANGAN
         ),
         MenuItem(
+            title = "Pembagian Hasil Tahunan",
+            icon = Icons.Outlined.CalendarMonth,
+            route = Routes.PEMBAGIAN
+        ),
+        MenuItem(
             title = "Laporan",
-            description = "Rekap setoran, penjualan, & pembagian hasil",
             icon = Icons.Outlined.Assessment,
             route = Routes.LAPORAN
         ),
         MenuItem(
             title = "Pengaturan",
-            description = "Profil bank sampah, pengelola, & backup",
             icon = Icons.Default.Settings,
             route = Routes.PENGATURAN
         )
@@ -84,18 +83,11 @@ fun MoreMenuScreen(navController: NavHostController) {
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                Column {
-                    Text(
-                        text = "Menu Lainnya",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Akses pengelolaan data, keuangan, dan laporan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "Menu Lainnya",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             item {
@@ -107,23 +99,11 @@ fun MoreMenuScreen(navController: NavHostController) {
 
 @Composable
 private fun MenuCard(items: List<MenuItem>, onNavigate: (String) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         items.forEachIndexed { index, item ->
-            if (index > 0) {
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
+            DaftarBaris(index) {
+                MenuRow(item = item, onClick = { onNavigate(item.route) })
             }
-            MenuRow(item = item, onClick = { onNavigate(item.route) })
         }
     }
 }
@@ -152,18 +132,12 @@ private fun MenuRow(item: MenuItem, onClick: () -> Unit) {
                 modifier = Modifier.size(20.dp)
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = item.description,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,

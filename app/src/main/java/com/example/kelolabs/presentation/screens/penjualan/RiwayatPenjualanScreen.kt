@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,12 +31,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.data.entity.PenjualanDenganDetail
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.FilterRentangTanggal
 import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.KartuUtama
+import com.example.kelolabs.presentation.components.TombolExportLaporan
 import com.example.kelolabs.presentation.navigation.navigateToPenjualanDetail
 import com.example.kelolabs.presentation.viewmodel.LaporanViewModel
+import com.example.kelolabs.utils.BagianLaporan
 import com.example.kelolabs.utils.CurrencyFormatter
 import com.example.kelolabs.utils.DateFormatter
+import com.example.kelolabs.utils.LaporanEkspor
 import com.example.kelolabs.utils.WeightFormatter
 
 @Composable
@@ -63,6 +65,35 @@ fun RiwayatPenjualanScreen(
     val totalRp = remember(selesai) { selesai.sumOf { it.penjualan.totalPenjualan } }
     val totalGram = remember(selesai) { selesai.sumOf { p -> p.details.sumOf { it.totalBerat } } }
     val periode = DateFormatter.labelPeriode(dari, sampai)
+    val laporan = remember(periode, rows, selesai, totalRp, totalGram) {
+        LaporanEkspor(
+            judul = "Laporan Penjualan",
+            subjudul = "Penjualan ke BSB • $periode",
+            namaFile = "laporan-penjualan",
+            ringkasan = listOf(
+                "Total Penjualan" to CurrencyFormatter.format(totalRp),
+                "Jumlah Transaksi" to selesai.size.toString(),
+                "Total Berat Terjual" to WeightFormatter.format(totalGram)
+            ),
+            bagian = listOf(
+                BagianLaporan(
+                    judul = "Riwayat Penjualan ke BSB",
+                    header = listOf("Tanggal", "Kategori", "Berat", "Total", "Status"),
+                    baris = rows.map { item ->
+                        val dibatalkan = item.penjualan.status != "COMPLETED"
+                        listOf(
+                            DateFormatter.formatTanggal(item.penjualan.tanggal),
+                            item.details.joinToString(" & ") { it.namaKategoriSnapshot },
+                            WeightFormatter.format(item.details.sumOf { it.totalBerat }),
+                            CurrencyFormatter.format(item.penjualan.totalPenjualan),
+                            if (dibatalkan) "Dibatalkan" else "Selesai"
+                        )
+                    },
+                    bobotKolom = listOf(1.4f, 2.2f, 1.1f, 1.5f, 1.1f)
+                )
+            )
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -91,35 +122,15 @@ fun RiwayatPenjualanScreen(
             }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Total Penjualan $periode",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                        )
-                        Text(
-                            text = CurrencyFormatter.format(totalRp),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Text(
-                            text = "${selesai.size} transaksi • ${WeightFormatter.formatRingkas(totalGram)} terjual ke BSB",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                        )
-                    }
-                }
+                TombolExportLaporan(laporan = laporan)
+            }
+
+            item {
+                KartuUtama(
+                    label = "Total Penjualan $periode",
+                    nilai = CurrencyFormatter.format(totalRp),
+                    sub = "${selesai.size} transaksi • ${WeightFormatter.format(totalGram)} terjual ke BSB"
+                )
             }
 
             if (rows.isEmpty()) {
@@ -144,16 +155,12 @@ fun RiwayatPenjualanScreen(
                         )
                         KartuDaftar {
                             rows.forEachIndexed { index, item ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        thickness = 1.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                DaftarBaris(index) {
+                                    BarisPenjualan(
+                                        item = item,
+                                        onClick = { navController.navigateToPenjualanDetail(item.penjualan.id) }
                                     )
                                 }
-                                BarisPenjualan(
-                                    item = item,
-                                    onClick = { navController.navigateToPenjualanDetail(item.penjualan.id) }
-                                )
                             }
                         }
                     }
@@ -187,7 +194,7 @@ private fun BarisPenjualan(item: PenjualanDenganDetail, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "$kategori • ${WeightFormatter.formatRingkas(berat)}" +
+                text = "$kategori • ${WeightFormatter.format(berat)}" +
                     if (dibatalkan) " • Dibatalkan" else "",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (dibatalkan) MaterialTheme.colorScheme.error

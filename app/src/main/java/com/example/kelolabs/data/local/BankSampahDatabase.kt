@@ -40,7 +40,7 @@ val KATEGORI_SEED = listOf(
         MutasiKasbonEntity::class,
         PengaturanEntity::class
     ],
-    version = 5,
+    version = 8,
     exportSchema = true
 )
 abstract class BankSampahDatabase : RoomDatabase() {
@@ -161,6 +161,28 @@ abstract class BankSampahDatabase : RoomDatabase() {
             }
         }
 
+        // v6: sisa stok per baris setoran, agar penjualan sebagian tidak menghilangkan stok.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `detail_setoran` ADD COLUMN `sisaBeratGram` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `detail_setoran` SET `sisaBeratGram` = CASE WHEN `status` = 'AVAILABLE' THEN `beratGram` ELSE 0 END")
+            }
+        }
+
+        // v7: skala ukuran font & ikon di Pengaturan.
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pengaturan ADD COLUMN skalaUkuran REAL NOT NULL DEFAULT 1.0")
+            }
+        }
+
+        // v8: persentase pengelola default 2% -> 10%.
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE pengaturan SET persentasePengelola = 10 WHERE persentasePengelola = 2")
+            }
+        }
+
         fun getInstance(context: Context): BankSampahDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -168,25 +190,28 @@ abstract class BankSampahDatabase : RoomDatabase() {
                     BankSampahDatabase::class.java,
                     "bank_sampah.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(
+                        MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                        MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+                    )
                     .addCallback(object : RoomDatabase.Callback() {
-                        // Seed hanya untuk instalasi baru (DB dibuat).
-                        // Room sudah menjalankan onCreate di dalam transaksi,
-                        // jadi JANGAN pakai beginTransaction/endTransaction di sini.
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
 
                             for ((nama, harga) in KATEGORI_SEED) {
                                 db.execSQL(
                                     "INSERT INTO kategori_sampah (namaKategori, hargaPerKg, satuan, isActive, createdAt) VALUES (?, ?, 'kg', 1, ?)",
-                                    arrayOf(nama, harga, System.currentTimeMillis())
+                                    arrayOf<Any?>(nama, harga, System.currentTimeMillis())
                                 )
                             }
 
                             val pengaturan = PengaturanEntity()
                             db.execSQL(
-                                "INSERT INTO pengaturan (id, namaBankSampah, alamat, persentasePengelola, themeMode, createdAt) VALUES (1, ?, ?, 2, 'SISTEM', ?)",
-                                arrayOf(pengaturan.namaBankSampah, pengaturan.alamat, pengaturan.createdAt)
+                                "INSERT INTO pengaturan (id, namaBankSampah, alamat, persentasePengelola, themeMode, createdAt) VALUES (1, ?, ?, ?, 'SISTEM', ?)",
+                                arrayOf<Any?>(
+                                    pengaturan.namaBankSampah, pengaturan.alamat,
+                                    pengaturan.persentasePengelola, pengaturan.createdAt
+                                )
                             )
                         }
                     })

@@ -1,29 +1,22 @@
 package com.example.kelolabs.presentation.screens.kategori
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,8 +40,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.data.entity.KategoriSampahEntity
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.EmptyState
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.TambahFab
 import com.example.kelolabs.presentation.viewmodel.KategoriViewModel
 import com.example.kelolabs.utils.CurrencyFormatter
 
@@ -140,29 +136,19 @@ fun KategoriScreen(
             ContextualHeader(
                 title = "Kategori Sampah",
                 subtitle = "${kategoriList.size} kategori aktif",
-                onBack = { navController.popBackStack() },
-                actions = {
-                    Button(
-                        onClick = { bukaTambah() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Tambah", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                onBack = { navController.popBackStack() }
             )
-        }
+        },
+        floatingActionButton = {
+            TambahFab(onClick = { bukaTambah() })
+        },
+        floatingActionButtonPosition = FabPosition.End
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             error?.let { item { ErrorMessage(it) } }
@@ -182,25 +168,9 @@ fun KategoriScreen(
                 }
             } else {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                        ),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column {
-                            kategoriList.forEachIndexed { index, kategori ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                    )
-                                }
+                    KartuDaftar {
+                        kategoriList.forEachIndexed { index, kategori ->
+                            DaftarBaris(index) {
                                 KategoriRow(
                                     kategori = kategori,
                                     onEdit = { bukaEdit(kategori) }
@@ -249,16 +219,16 @@ private fun KategoriRow(
             contentColor = MaterialTheme.colorScheme.onSurface
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Text("Edit", style = MaterialTheme.typography.labelSmall)
+                Text("Edit", style = MaterialTheme.typography.titleMedium)
             }
         }
     }

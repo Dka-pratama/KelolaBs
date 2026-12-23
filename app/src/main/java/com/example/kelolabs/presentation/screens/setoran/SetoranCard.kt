@@ -1,20 +1,24 @@
 package com.example.kelolabs.presentation.screens.setoran
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,14 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
+import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.PemisahDaftar
 import com.example.kelolabs.utils.DateFormatter
 import com.example.kelolabs.utils.WeightFormatter
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 
 internal enum class StatusSetoran(val label: String) {
     BELUM("Belum dijual"),
@@ -46,6 +46,7 @@ internal data class KartuSetoran(
     val rw: Int,
     val waktu: Long,
     val totalGram: Long,
+    val sisaGram: Long,
     val rincian: List<Pair<String, Long>>,
     val status: StatusSetoran
 )
@@ -56,13 +57,13 @@ internal data class GrupTanggal(
     val kartu: List<KartuSetoran>
 )
 
-// Satu kartu = satu nasabah dalam satu transaksi setoran (bisa berisi beberapa kategori).
 internal fun kelompokkanSetoran(rows: List<DetailSetoranDenganInfo>): List<KartuSetoran> {
     return rows
         .groupBy { it.detail.sesiId to it.detail.nasabahId }
         .map { (kunci, isi) ->
             val pertama = isi.first()
-            val terjual = isi.count { it.detail.status == "SOLD" }
+            val totalAwal = isi.sumOf { it.detail.beratGram }
+            val sisa = isi.sumOf { it.detail.sisaBeratGram }
             KartuSetoran(
                 key = "${kunci.first}-${kunci.second}",
                 sesiId = kunci.first,
@@ -71,20 +72,20 @@ internal fun kelompokkanSetoran(rows: List<DetailSetoranDenganInfo>): List<Kartu
                 rt = pertama.nasabah.rt,
                 rw = pertama.nasabah.rw,
                 waktu = isi.maxOf { it.detail.createdAt },
-                totalGram = isi.sumOf { it.detail.beratGram },
+                totalGram = totalAwal,
+                sisaGram = sisa,
                 rincian = isi.sortedBy { it.detail.id }
-                    .map { it.kategori.namaKategori to it.detail.beratGram },
+                    .map { it.kategori.namaKategori to it.detail.sisaBeratGram },
                 status = when {
-                    terjual == 0 -> StatusSetoran.BELUM
-                    terjual == isi.size -> StatusSetoran.TERJUAL
-                    else -> StatusSetoran.SEBAGIAN
+                    sisa <= 0 -> StatusSetoran.TERJUAL
+                    sisa < totalAwal -> StatusSetoran.SEBAGIAN
+                    else -> StatusSetoran.BELUM
                 }
             )
         }
         .sortedByDescending { it.waktu }
 }
 
-// Kelompokkan per tanggal. sisaDiAtas = tanggal lama (belum terjual) dipin di atas.
 internal fun kelompokkanPerTanggal(
     rows: List<DetailSetoranDenganInfo>,
     sisaDiAtas: Boolean
@@ -102,10 +103,22 @@ internal fun kelompokkanPerTanggal(
 }
 
 @Composable
-internal fun GrupHeader(grup: GrupTanggal, tampilkanSisa: Boolean) {
+internal fun GrupHeader(
+    grup: GrupTanggal,
+    tampilkanSisa: Boolean,
+    terbuka: Boolean = true,
+    onToggle: (() -> Unit)? = null
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onToggle != null) {
+                    Modifier
+                        .clickable(onClick = onToggle)
+                        .padding(vertical = 4.dp)
+                } else Modifier
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -114,18 +127,27 @@ internal fun GrupHeader(grup: GrupTanggal, tampilkanSisa: Boolean) {
                 grup.sisa -> "Belum terjual"
                 else -> "Hari ini"
             },
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = if (grup.sisa && tampilkanSisa) {
                 MaterialTheme.colorScheme.tertiary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            },
+            modifier = Modifier.weight(1f)
         )
         if (tampilkanSisa) {
             Text(
                 text = DateFormatter.formatTanggal(grup.hari),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (onToggle != null) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = if (terbuka) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (terbuka) "Sembunyikan setoran" else "Tampilkan setoran",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -138,15 +160,7 @@ internal fun SetoranCard(
     onEdit: (() -> Unit)? = null,
     onHapus: (() -> Unit)? = null
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -178,19 +192,24 @@ internal fun SetoranCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = WeightFormatter.formatRingkas(kartu.totalGram),
+                        text = WeightFormatter.format(kartu.sisaGram),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    if (kartu.sisaGram != kartu.totalGram) {
+                        Text(
+                            text = "dari ${WeightFormatter.format(kartu.totalGram)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     if (tampilkanStatus) {
                         StatusBadge(kartu.status)
                     }
                 }
             }
 
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 kartu.rincian.forEach { (namaKategori, beratGram) ->
@@ -206,7 +225,7 @@ internal fun SetoranCard(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = WeightFormatter.formatRingkas(beratGram),
+                            text = WeightFormatter.format(beratGram),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -214,9 +233,7 @@ internal fun SetoranCard(
                 }
             }
             if (onEdit != null || onHapus != null) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
+                PemisahDaftar()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)

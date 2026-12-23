@@ -30,10 +30,6 @@ class PembagianRepository(
         return pembagianDao.getByPeriode(periodeId)
     }
 
-    fun getPembagianByNasabah(nasabahId: Long): Flow<List<PembagianDenganNasabah>> {
-        return pembagianDao.getByNasabah(nasabahId)
-    }
-
     suspend fun hitungDanSimpanPembagian(tahun: Int, persenPengelola: Int) {
         // Pastikan periode belum ditutup
         val existing = periodeDao.getByTahun(tahun)
@@ -135,10 +131,6 @@ class PembagianRepository(
     suspend fun batalkanPembayaran(pembagianId: Long) {
         pastikanPeriodeTerbuka(pembagianId)
         pembagianDao.updateStatusBelumBayar(pembagianId)
-    }
-
-    fun observeSisaBawaTotal(nasabahId: Long): kotlinx.coroutines.flow.Flow<Long> {
-        return pembagianDao.observeSisaBawaTotal(nasabahId)
     }
 
     suspend fun getSisaBawaSebelumTahun(nasabahId: Long, tahun: Int): Long {

@@ -34,15 +34,18 @@ import com.example.kelolabs.presentation.screens.nasabah.NasabahFormScreen
 import com.example.kelolabs.presentation.screens.nasabah.NasabahDetailScreen
 import com.example.kelolabs.presentation.screens.kategori.KategoriScreen
 import com.example.kelolabs.presentation.screens.setoran.SetoranScreen
+import com.example.kelolabs.presentation.screens.setoran.SetoranUtamaScreen
 import com.example.kelolabs.presentation.screens.setoran.SetoranFormScreen
 import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranScreen
 import com.example.kelolabs.presentation.screens.setoran.RiwayatSetoranDetailScreen
+import com.example.kelolabs.presentation.screens.penjualan.AturHargaJualScreen
 import com.example.kelolabs.presentation.screens.penjualan.DetailPenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.KonfirmasiPenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.PenjualanScreen
 import com.example.kelolabs.presentation.screens.penjualan.RiwayatPenjualanScreen
 import com.example.kelolabs.presentation.screens.pembagian.PembagianScreen
 import com.example.kelolabs.presentation.screens.pembagian.LaporanPembagianScreen
+import com.example.kelolabs.presentation.screens.laporan.LaporanKeuanganScreen
 import com.example.kelolabs.presentation.screens.laporan.LaporanScreen
 import com.example.kelolabs.presentation.screens.more_menu.MoreMenuScreen
 import com.example.kelolabs.presentation.screens.pengaturan.PengaturanScreen
@@ -57,18 +60,21 @@ object Routes {
     const val NASABAH_FORM_EDIT = "nasabah_form/{nasabahId}"
     const val NASABAH_DETAIL = "nasabah_detail/{nasabahId}"
     const val KATEGORI = "kategori"
+    const val SETORAN_UTAMA = "setoran_utama"
     const val SETORAN = "setoran"
     const val SETORAN_FORM = "setoran_form"
     const val SETORAN_FORM_EDIT = "setoran_form/{sesiId}/{nasabahId}"
     const val SETORAN_RIWAYAT = "setoran_riwayat"
     const val SETORAN_RIWAYAT_DETAIL = "setoran_riwayat/{tanggal}"
     const val PENJUALAN = "penjualan"
+    const val PENJUALAN_ATUR_HARGA = "penjualan_atur_harga"
     const val PENJUALAN_KONFIRMASI = "penjualan_konfirmasi"
     const val PENJUALAN_RIWAYAT = "penjualan_riwayat"
     const val PENJUALAN_RIWAYAT_DETAIL = "penjualan_riwayat/{penjualanId}"
     const val PEMBAGIAN = "pembagian"
     const val KEUANGAN = "keuangan"
     const val LAPORAN_PEMBAGIAN = "laporan_pembagian"
+    const val LAPORAN_KEUANGAN = "laporan_keuangan"
     const val LAPORAN = "laporan"
     const val LAINNYA = "lainnya"
     const val PENGATURAN = "pengaturan"
@@ -84,7 +90,8 @@ fun AppNavigation(factory: ViewModelFactory) {
     val bottomRoutes = listOf(
         Routes.DASHBOARD,
         Routes.NASABAH_LIST,
-        Routes.SETORAN,
+        Routes.SETORAN_UTAMA,
+        Routes.PENJUALAN,
         Routes.LAINNYA
     )
 
@@ -187,7 +194,17 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
-            tabTujuan(Routes.SETORAN) { entry ->
+            tabTujuan(Routes.SETORAN_UTAMA) { entry ->
+                SetoranUtamaScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.SETORAN) { entry ->
                 SetoranScreen(
                     navController = navController,
                     viewModel = viewModel(
@@ -256,11 +273,22 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
-            composable(Routes.PENJUALAN) { entry ->
+            tabTujuan(Routes.PENJUALAN) { entry ->
                 PenjualanScreen(
                     navController = navController,
                     viewModel = viewModel(
                         viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
+            composable(Routes.PENJUALAN_ATUR_HARGA) { entry ->
+                val parentEntry = remember(entry) { navController.getBackStackEntry(Routes.PENJUALAN) }
+                AturHargaJualScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = parentEntry,
                         factory = factory
                     )
                 )
@@ -328,6 +356,16 @@ fun AppNavigation(factory: ViewModelFactory) {
                 )
             }
 
+            composable(Routes.LAPORAN_KEUANGAN) { entry ->
+                LaporanKeuanganScreen(
+                    navController = navController,
+                    viewModel = viewModel(
+                        viewModelStoreOwner = entry,
+                        factory = factory
+                    )
+                )
+            }
+
             tabTujuan(Routes.LAINNYA) {
                 MoreMenuScreen(navController = navController)
             }
@@ -367,6 +405,10 @@ fun NavHostController.navigateToNasabahEdit(nasabahId: Long) {
     navigate("nasabah_form/$nasabahId")
 }
 
+fun NavHostController.navigateToSetoranDaftar() {
+    navigate(Routes.SETORAN)
+}
+
 fun NavHostController.navigateToSetoranForm() {
     navigate(Routes.SETORAN_FORM)
 }
@@ -398,8 +440,9 @@ private const val GESER_SHARED_AXIS = 8
 private fun urutanTab(route: String?): Int = when (route) {
     Routes.DASHBOARD -> 0
     Routes.NASABAH_LIST -> 1
-    Routes.SETORAN -> 2
-    Routes.LAINNYA -> 3
+    Routes.SETORAN_UTAMA -> 2
+    Routes.PENJUALAN -> 3
+    Routes.LAINNYA -> 4
     else -> -1
 }
 

@@ -66,6 +66,16 @@ class PengaturanViewModel(
         }
     }
 
+    fun ubahSkalaUkuran(skala: Float) {
+        viewModelScope.launch {
+            try {
+                repository.ubahSkalaUkuran(skala)
+            } catch (e: Exception) {
+                _pesan.value = e.message ?: "Gagal mengubah ukuran"
+            }
+        }
+    }
+
     fun ubahPersentase(persen: Int) {
         viewModelScope.launch {
             try {
@@ -77,12 +87,12 @@ class PengaturanViewModel(
         }
     }
 
-    fun backup() {
+    fun ekspor(uri: Uri) {
         viewModelScope.launch {
             _sedangProses.value = true
             try {
-                val waktu = backupManager.backup()
-                repository.catatBackup(waktu)
+                backupManager.ekspor(uri)
+                repository.catatBackup(System.currentTimeMillis())
                 _pesan.value = "Backup berhasil disimpan"
             } catch (e: Exception) {
                 _pesan.value = "Backup gagal: ${e.message}"
@@ -92,30 +102,15 @@ class PengaturanViewModel(
         }
     }
 
-    fun adaBackup(): Boolean = backupManager.adaBackup()
-
-    fun ekspor(uri: Uri) {
+    fun kirimKeWhatsApp() {
         viewModelScope.launch {
             _sedangProses.value = true
             try {
-                backupManager.ekspor(uri)
-                _pesan.value = "Backup diekspor"
+                backupManager.kirimKeWhatsApp()
+                repository.catatBackup(System.currentTimeMillis())
             } catch (e: Exception) {
-                _pesan.value = "Ekspor gagal: ${e.message}"
+                _pesan.value = "Gagal mengirim backup: ${e.message}"
             } finally {
-                _sedangProses.value = false
-            }
-        }
-    }
-
-    fun restoreLokal() {
-        viewModelScope.launch {
-            _sedangProses.value = true
-            try {
-                backupManager.restore()
-                _restoreSelesai.value = true
-            } catch (e: Exception) {
-                _pesan.value = "Restore gagal: ${e.message}"
                 _sedangProses.value = false
             }
         }

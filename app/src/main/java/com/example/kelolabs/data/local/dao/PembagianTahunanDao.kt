@@ -25,10 +25,6 @@ interface PembagianTahunanDao {
     @Query("SELECT * FROM pembagian_tahunan WHERE periodeId = :periodeId")
     fun getByPeriode(periodeId: Long): Flow<List<PembagianDenganNasabah>>
 
-    @Transaction
-    @Query("SELECT * FROM pembagian_tahunan WHERE nasabahId = :nasabahId")
-    fun getByNasabah(nasabahId: Long): Flow<List<PembagianDenganNasabah>>
-
     @Query("""
         UPDATE pembagian_tahunan
         SET statusPembayaran = 'PAID', tanggalPembayaran = :tanggal,

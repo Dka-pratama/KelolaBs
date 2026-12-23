@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.penjualan
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -33,8 +29,11 @@ import androidx.navigation.NavHostController
 import com.example.kelolabs.data.entity.PenjualanDenganDetail
 import com.example.kelolabs.presentation.components.ConfirmDialog
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.KartuUtama
+import com.example.kelolabs.presentation.components.PemisahDaftar
 import com.example.kelolabs.presentation.viewmodel.PenjualanViewModel
 import com.example.kelolabs.ui.theme.OnSuccessContainer
 import com.example.kelolabs.ui.theme.SuccessContainer
@@ -102,7 +101,11 @@ fun DetailPenjualanScreen(
                 item { ErrorMessage(pesan) }
             }
             item {
-                KartuTotal(item = item, totalGram = totalGram)
+                KartuUtama(
+                    label = "Total Penjualan ke BSB",
+                    nilai = CurrencyFormatter.format(item.penjualan.totalPenjualan),
+                    sub = "${WeightFormatter.format(totalGram)} • ${item.details.size} kategori sampah"
+                )
             }
             item {
                 KartuInfo(item)
@@ -129,63 +132,16 @@ fun DetailPenjualanScreen(
 }
 
 @Composable
-private fun KartuTotal(item: PenjualanDenganDetail, totalGram: Long) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "Total Penjualan ke BSB",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-            )
-            Text(
-                text = CurrencyFormatter.format(item.penjualan.totalPenjualan),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-            Text(
-                text = "${WeightFormatter.formatRingkas(totalGram)} • ${item.details.size} kategori sampah",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-            )
-        }
-    }
-}
-
-@Composable
 private fun KartuInfo(item: PenjualanDenganDetail) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             BarisInfo("Tanggal", DateFormatter.formatTanggal(item.penjualan.tanggal))
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
             BarisInfo("Tujuan", "Bank Sampah Induk (BSB)")
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -251,39 +207,35 @@ private fun BagianRincian(item: PenjualanDenganDetail) {
         )
         KartuDaftar {
             item.details.forEachIndexed { index, detail ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                DaftarBaris(index) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = detail.namaKategoriSnapshot,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = WeightFormatter.format(detail.totalBerat),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
-                            text = detail.namaKategoriSnapshot,
+                            text = CurrencyFormatter.format(detail.subtotal),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = WeightFormatter.formatRingkas(detail.totalBerat),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Text(
-                        text = CurrencyFormatter.format(detail.subtotal),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }

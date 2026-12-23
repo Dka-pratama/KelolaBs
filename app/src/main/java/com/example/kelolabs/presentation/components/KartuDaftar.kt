@@ -5,12 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-// Kartu pembungkus daftar baris dengan divider di antara baris.
 @Composable
 fun KartuDaftar(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
@@ -24,4 +24,18 @@ fun KartuDaftar(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
     ) {
         Column { content() }
     }
+}
+
+@Composable
+fun PemisahDaftar() {
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    )
+}
+
+@Composable
+fun DaftarBaris(index: Int, content: @Composable () -> Unit) {
+    if (index > 0) PemisahDaftar()
+    content()
 }

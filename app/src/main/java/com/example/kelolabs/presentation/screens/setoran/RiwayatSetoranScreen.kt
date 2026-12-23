@@ -1,7 +1,5 @@
 package com.example.kelolabs.presentation.screens.setoran
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,9 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,11 +30,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.FilterRentangTanggal
 import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.KartuRingkasan
+import com.example.kelolabs.presentation.components.TombolExportLaporan
 import com.example.kelolabs.presentation.navigation.navigateToSetoranRiwayatDetail
 import com.example.kelolabs.presentation.viewmodel.SetoranViewModel
+import com.example.kelolabs.utils.BagianLaporan
 import com.example.kelolabs.utils.DateFormatter
+import com.example.kelolabs.utils.LaporanEkspor
 import com.example.kelolabs.utils.WeightFormatter
 
 private data class RiwayatTanggal(
@@ -71,6 +72,38 @@ fun RiwayatSetoranScreen(
     val totalGram = remember(rows) { rows.sumOf { it.detail.beratGram } }
     val totalTransaksi = remember(rows) { rows.map { it.detail.sesiId }.distinct().size }
     val periode = DateFormatter.labelPeriode(dari, sampai)
+    val laporan = remember(periode, rekap, perTanggal, totalGram, totalTransaksi) {
+        LaporanEkspor(
+            judul = "Laporan Setoran",
+            subjudul = "Periode $periode",
+            namaFile = "laporan-setoran",
+            ringkasan = listOf(
+                "Total Berat Masuk" to WeightFormatter.format(totalGram),
+                "Jumlah Transaksi" to totalTransaksi.toString()
+            ),
+            bagian = listOf(
+                BagianLaporan(
+                    judul = "Rekap Setoran per Kategori",
+                    header = listOf("Kategori", "Berat"),
+                    baris = rekap.map { listOf(it.first, WeightFormatter.format(it.second)) },
+                    bobotKolom = listOf(3f, 1f)
+                ),
+                BagianLaporan(
+                    judul = "Setoran per Tanggal",
+                    header = listOf("Tanggal", "Transaksi", "Nasabah", "Total Berat"),
+                    baris = perTanggal.map {
+                        listOf(
+                            DateFormatter.formatTanggal(it.hari),
+                            it.jumlahTransaksi.toString(),
+                            it.jumlahNasabah.toString(),
+                            WeightFormatter.format(it.totalGram)
+                        )
+                    },
+                    bobotKolom = listOf(2.2f, 1f, 1f, 1.4f)
+                )
+            )
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -99,17 +132,20 @@ fun RiwayatSetoranScreen(
             }
 
             item {
+                TombolExportLaporan(laporan = laporan)
+            }
+
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     KartuRingkasan(
                         label = "Total Berat Masuk",
-                        nilai = WeightFormatter.formatRingkas(totalGram),
-                        utama = true,
+                        nilai = WeightFormatter.format(totalGram),
+                        warnaNilai = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f)
                     )
                     KartuRingkasan(
                         label = "Jumlah Transaksi",
                         nilai = totalTransaksi.toString(),
-                        utama = false,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -148,41 +184,6 @@ fun RiwayatSetoranScreen(
 }
 
 @Composable
-private fun KartuRingkasan(
-    label: String,
-    nilai: String,
-    utama: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = nilai,
-                style = MaterialTheme.typography.headlineSmall,
-                color = if (utama) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
 private fun BagianRekap(rekap: List<Pair<String, Long>>) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -192,30 +193,26 @@ private fun BagianRekap(rekap: List<Pair<String, Long>>) {
         )
         KartuDaftar {
             rekap.forEachIndexed { index, (nama, gram) ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = nama,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = WeightFormatter.formatRingkas(gram),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                DaftarBaris(index) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = nama,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = WeightFormatter.format(gram),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
@@ -232,46 +229,42 @@ private fun BagianTanggal(daftar: List<RiwayatTanggal>, onClick: (Long) -> Unit)
         )
         KartuDaftar {
             daftar.forEachIndexed { index, item ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onClick(item.hari) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                DaftarBaris(index) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onClick(item.hari) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = DateFormatter.formatTanggal(item.hari),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${item.jumlahTransaksi} transaksi • ${item.jumlahNasabah} nasabah",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
-                            text = DateFormatter.formatTanggal(item.hari),
+                            text = WeightFormatter.format(item.totalGram),
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = "${item.jumlahTransaksi} transaksi • ${item.jumlahNasabah} nasabah",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Text(
-                        text = WeightFormatter.formatRingkas(item.totalGram),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
                 }
             }
         }

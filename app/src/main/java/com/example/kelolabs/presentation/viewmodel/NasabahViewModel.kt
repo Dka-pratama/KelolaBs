@@ -3,7 +3,9 @@ package com.example.kelolabs.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kelolabs.data.entity.DetailSetoranDenganInfo
+import com.example.kelolabs.data.entity.MutasiKasbonEntity
 import com.example.kelolabs.data.entity.NasabahEntity
+import com.example.kelolabs.data.local.dao.MutasiKasbonDao
 import com.example.kelolabs.data.repository.NasabahRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,14 +20,16 @@ data class NasabahDetailState(
     val totalTabungan: Long = 0L,      // kotor, sebelum potongan
     val sisaBawa: Long = 0L,
     val nilaiPerSetoran: Map<Long, Long> = emptyMap(),
-    val persenPengelola: Int = 2
+    val persenPengelola: Int = 10,
+    val kasbon: Long = 0L
 ) {
     val potongan: Long get() = totalTabungan * persenPengelola / 100
-    val tabunganBersih: Long get() = totalTabungan - potongan + sisaBawa
+    val tabunganBersih: Long get() = totalTabungan - potongan + sisaBawa - kasbon
 }
 
 class NasabahViewModel(
-    private val repository: NasabahRepository
+    private val repository: NasabahRepository,
+    private val kasbonDao: MutasiKasbonDao
 ) : ViewModel() {
 
     // ── State ─────────────────────────────────────────────
@@ -44,6 +48,7 @@ class NasabahViewModel(
     private var tabunganJob: Job? = null
     private var sisaBawaJob: Job? = null
     private var persenJob: Job? = null
+    private var kasbonJob: Job? = null
     private var nasabahJob: Job? = null
 
     private val _isLoading = MutableStateFlow(false)
@@ -123,6 +128,60 @@ class NasabahViewModel(
         nilaiJob = viewModelScope.launch {
             repository.getNilaiSetoran(id).collect { list ->
                 _detail.update { it.copy(nilaiPerSetoran = list.associate { n -> n.detailSetoranId to n.nilaiRupiah }) }
+            }
+        }
+        kasbonJob?.cancel()
+        kasbonJob = viewModelScope.launch {
+            kasbonDao.observeSisaHutang(id).collect { sisa ->
+                _detail.update { it.copy(kasbon = sisa) }
+            }
+        }
+    }
+
+    fun tambahKasbon(nasabahId: Long, nominal: Long) {
+        if (nominal <= 0L || _isLoading.value) return
+        _isLoading.value = true
+        viewModelScope.launch {
+            try {
+                kasbonDao.insert(
+                    MutasiKasbonEntity(
+                        nasabahId = nasabahId,
+                        tanggal = System.currentTimeMillis(),
+                        jenis = "PINJAM",
+                        nominal = nominal
+                    )
+                )
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun bayarHutang(nasabahId: Long, nominal: Long) {
+        if (nominal <= 0L || _isLoading.value) return
+        if (nominal > _detail.value.kasbon) {
+            _error.value = "Nominal melebihi sisa hutang"
+            return
+        }
+        _isLoading.value = true
+        viewModelScope.launch {
+            try {
+                kasbonDao.insert(
+                    MutasiKasbonEntity(
+                        nasabahId = nasabahId,
+                        tanggal = System.currentTimeMillis(),
+                        jenis = "BAYAR_TUNAI",
+                        nominal = nominal
+                    )
+                )
+                _error.value = null
+            } catch (e: Exception) {
+                _error.value = e.message
+            } finally {
+                _isLoading.value = false
             }
         }
     }

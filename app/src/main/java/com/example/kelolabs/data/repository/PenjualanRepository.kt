@@ -1,5 +1,6 @@
 package com.example.kelolabs.data.repository
 
+import androidx.room.withTransaction
 import com.example.kelolabs.data.entity.AlokasiPenjualanEntity
 import com.example.kelolabs.data.entity.DetailPenjualanBsbEntity
 import com.example.kelolabs.data.entity.PenjualanBsbEntity
@@ -8,10 +9,11 @@ import com.example.kelolabs.data.local.BankSampahDatabase
 import com.example.kelolabs.data.local.dao.AlokasiPenjualanDao
 import com.example.kelolabs.data.local.dao.DetailPenjualanBsbDao
 import com.example.kelolabs.data.local.dao.DetailSetoranDao
+import com.example.kelolabs.data.local.dao.KategoriSampahDao
 import com.example.kelolabs.data.local.dao.PenjualanBsbDao
 import com.example.kelolabs.data.local.dao.PeriodeTahunanDao
-import com.example.kelolabs.data.local.dao.KategoriSampahDao
-import androidx.room.withTransaction
+import com.example.kelolabs.domain.usecase.AlokasiProporsional
+import com.example.kelolabs.domain.usecase.KontribusiStok
 import kotlinx.coroutines.flow.Flow
 import java.util.Calendar
 
@@ -25,87 +27,80 @@ class PenjualanRepository(
     private val kategoriDao: KategoriSampahDao
 ) {
 
-    fun getAllPenjualan(): Flow<List<PenjualanDenganDetail>> {
-        return penjualanDao.getAllDenganDetail()
-    }
+    fun getAllPenjualan(): Flow<List<PenjualanDenganDetail>> = penjualanDao.getAllDenganDetail()
 
-    suspend fun getPenjualanById(id: Long): PenjualanDenganDetail {
-        return penjualanDao.getPenjualanDenganDetail(id)
-            ?: throw Exception("Penjualan tidak ditemukan")
-    }
-
-    suspend fun getTotalPenjualanTahunan(tahun: String): Long {
-        return penjualanDao.getTotalPenjualanTahunan(tahun) ?: 0L
-    }
-
-    // Simpan penjualan lengkap dengan detail dan alokasi
-    // Ini operasi kompleks — semua atau tidak sama sekali (transaksi)
     suspend fun simpanPenjualan(
         tanggal: Long,
         nomorTransaksi: String,
-        kategoriTerpilih: List<KategoriPenjualan>, // lihat data class di bawah
+        kategoriTerpilih: List<KategoriPenjualan>,
         catatan: String? = null
     ): Long = db.withTransaction {
-        // Periode yang sudah ditutup = angka final, jangan tambah penjualan lagi.
         val tahun = Calendar.getInstance()
             .apply { timeInMillis = tanggal }
             .get(Calendar.YEAR)
         if (periodeDao.getByTahun(tahun)?.status == "CLOSED")
             throw Exception("Periode $tahun sudah ditutup, penjualan tidak bisa dicatat")
 
-        // 1. Hitung total penjualan
-        val totalPenjualan = kategoriTerpilih.sumOf { it.subtotal }
-
-        // 2. Buat header penjualan
         val penjualan = PenjualanBsbEntity(
             nomorTransaksi = nomorTransaksi,
             tanggal = tanggal,
-            totalPenjualan = totalPenjualan,
+            totalPenjualan = kategoriTerpilih.sumOf { subtotal(it.beratDijualGram, it.hargaPerKg) },
             catatan = catatan,
             status = "COMPLETED"
         )
         val penjualanId = penjualanDao.insert(penjualan)
 
-        // 3. Proses tiap kategori
         for (kategori in kategoriTerpilih) {
-
-            // 3a. Simpan detail penjualan per kategori
-            val detailPenjualan = DetailPenjualanBsbEntity(
-                penjualanId = penjualanId,
-                kategoriId = kategori.kategoriId,
-                namaKategoriSnapshot = kategori.namaKategori,
-                totalBerat = kategori.totalBeratGram,
-                hargaPerKg = kategori.hargaPerKg,
-                subtotal = kategori.subtotal
+            val stok = detailSetoranDao.getStokByKategori(kategori.kategoriId)
+            val alokasi = AlokasiProporsional.hitung(
+                kontribusi = stok.map {
+                    KontribusiStok(it.id, it.nasabahId, it.sisaBeratGram)
+                },
+                beratDijualGram = kategori.beratDijualGram,
+                hargaPerKg = kategori.hargaPerKg
             )
-            val detailPenjualanId = detailPenjualanDao.insert(detailPenjualan)
+            val subtotal = subtotal(kategori.beratDijualGram, kategori.hargaPerKg)
+
+            val detailPenjualanId = detailPenjualanDao.insert(
+                DetailPenjualanBsbEntity(
+                    penjualanId = penjualanId,
+                    kategoriId = kategori.kategoriId,
+                    namaKategoriSnapshot = kategori.namaKategori,
+                    totalBerat = kategori.beratDijualGram,
+                    hargaPerKg = kategori.hargaPerKg,
+                    subtotal = subtotal
+                )
+            )
 
             kategoriDao.updateHarga(kategori.kategoriId, kategori.hargaPerKg)
 
-            // 3b. Buat alokasi untuk setiap setoran yang terlibat
-            for (setoran in kategori.setoranTerlibat) {
-                // Hitung nilai rupiah proporsional
-                val nilaiRupiah = (setoran.beratGram * kategori.hargaPerKg) / 1000L
-
-                val alokasi = AlokasiPenjualanEntity(
+            alokasiDao.insertAll(alokasi.map {
+                AlokasiPenjualanEntity(
                     detailPenjualanId = detailPenjualanId,
-                    detailSetoranId = setoran.detailSetoranId,
-                    nasabahId = setoran.nasabahId,
-                    berat = setoran.beratGram,
-                    nilaiRupiah = nilaiRupiah
+                    detailSetoranId = it.detailSetoranId,
+                    nasabahId = it.nasabahId,
+                    berat = it.beratGram,
+                    nilaiRupiah = it.nilaiRupiah
                 )
-                alokasiDao.insert(alokasi)
+            })
 
-                // 3c. Update status setoran jadi SOLD
-                detailSetoranDao.updateStatusSold(setoran.detailSetoranId)
-            }
+            val stokById = stok.associateBy { it.id }
+            alokasi.groupBy { it.detailSetoranId }
+                .mapValues { (_, items) -> items.sumOf { it.beratGram } }
+                .forEach { (detailId, terpakai) ->
+                    val baris = stokById.getValue(detailId)
+                    val sisa = baris.sisaBeratGram - terpakai
+                    detailSetoranDao.updateSisa(
+                        id = detailId,
+                        sisa = sisa,
+                        status = if (sisa > 0) "AVAILABLE" else "SOLD"
+                    )
+                }
         }
 
         penjualanId
     }
 
-    // Batalkan penjualan: simpan status VOID (bukan hapus) dan kembalikan stok.
-    // Alokasi dibiarkan sebagai jejak; semua query pembagian hanya menghitung COMPLETED.
     suspend fun batalkanPenjualan(penjualanId: Long) = db.withTransaction {
         val penjualan = penjualanDao.getById(penjualanId)
             ?: throw Exception("Penjualan tidak ditemukan")
@@ -119,22 +114,29 @@ class PenjualanRepository(
             throw Exception("Periode $tahun sudah ditutup")
 
         penjualanDao.updateStatus(penjualanId, "VOID")
-        detailSetoranDao.updateStatusAvailableByPenjualan(penjualanId)
+
+        alokasiDao.getByPenjualanOnce(penjualanId)
+            .groupBy { it.detailSetoranId }
+            .mapValues { (_, items) -> items.sumOf { it.berat } }
+            .forEach { (detailId, dikembalikan) ->
+                val baris = detailSetoranDao.getById(detailId) ?: return@forEach
+                val sisa = (baris.sisaBeratGram + dikembalikan).coerceAtMost(baris.beratGram)
+                detailSetoranDao.updateSisa(
+                    id = detailId,
+                    sisa = sisa,
+                    status = if (sisa > 0) "AVAILABLE" else "SOLD"
+                )
+            }
     }
+
+    private fun subtotal(beratGram: Long, hargaPerKg: Long): Long =
+        beratGram * hargaPerKg / 1000L
 }
 
-// Data class pembantu untuk input simpanPenjualan
 data class KategoriPenjualan(
     val kategoriId: Long,
     val namaKategori: String,
-    val totalBeratGram: Long,
+    val beratDijualGram: Long,
     val hargaPerKg: Long,
-    val subtotal: Long,
-    val setoranTerlibat: List<SetoranTerlibat>
-)
-
-data class SetoranTerlibat(
-    val detailSetoranId: Long,
-    val nasabahId: Long,
-    val beratGram: Long
+    val subtotal: Long = beratDijualGram * hargaPerKg / 1000L
 )

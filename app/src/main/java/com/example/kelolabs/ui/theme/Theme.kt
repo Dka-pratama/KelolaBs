@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 private val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
@@ -83,12 +86,22 @@ private val DarkColorScheme = darkColorScheme(
 @Composable
 fun KelolaBSTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    skalaUkuran: Float = 1f,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+    val density = LocalDensity.current
+    // Skala density agar teks (sp) dan ikon (dp) membesar/mengecil bersamaan.
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = density.density * skalaUkuran,
+            fontScale = density.fontScale
+        )
+    ) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
 }

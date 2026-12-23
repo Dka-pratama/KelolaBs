@@ -2,17 +2,12 @@ package com.example.kelolabs.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Warna status (sama di light & dark)
-val Success = Color(0xFF146C2E)
-val OnSuccess = Color(0xFFFFFFFF)
 val SuccessContainer = Color(0xFFC4EED0)
 val OnSuccessContainer = Color(0xFF072711)
 val Warning = Color(0xFF8C5000)
-val OnWarning = Color(0xFFFFFFFF)
 val WarningContainer = Color(0xFFFFDCC2)
 val OnWarningContainer = Color(0xFF2D1600)
 
-// Light scheme
 val LightPrimary = Color(0xFF006030)
 val LightOnPrimary = Color(0xFFFFFFFF)
 val LightPrimaryContainer = Color(0xFF1B7A43)

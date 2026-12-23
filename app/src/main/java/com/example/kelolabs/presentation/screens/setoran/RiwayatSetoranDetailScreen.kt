@@ -46,7 +46,7 @@ fun RiwayatSetoranDetailScreen(
     ) {
         ContextualHeader(
             title = if (tanggal != null) DateFormatter.formatTanggal(tanggal) else "Detail Setoran",
-            subtitle = "${kartu.size} nasabah • ${WeightFormatter.formatRingkas(totalGram)}",
+            subtitle = "${kartu.size} nasabah • ${WeightFormatter.format(totalGram)}",
             onBack = { navController.popBackStack() }
         )
 

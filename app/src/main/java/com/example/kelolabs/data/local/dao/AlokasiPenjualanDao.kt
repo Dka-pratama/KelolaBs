@@ -3,9 +3,7 @@ package com.example.kelolabs.data.local.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Transaction
 import com.example.kelolabs.data.entity.AlokasiPenjualanEntity
-import com.example.kelolabs.data.entity.AlokasiDenganInfo
 import com.example.kelolabs.data.entity.NilaiSetoran
 import kotlinx.coroutines.flow.Flow
 
@@ -18,17 +16,16 @@ interface AlokasiPenjualanDao {
     @Insert
     suspend fun insertAll(alokasiList: List<AlokasiPenjualanEntity>)
 
-    @Transaction
-    @Query("SELECT * FROM alokasi_penjualan WHERE detailPenjualanId = :detailPenjualanId")
-    fun getByDetailPenjualan(detailPenjualanId: Long): Flow<List<AlokasiDenganInfo>>
-
-    @Transaction
-    @Query("SELECT * FROM alokasi_penjualan WHERE nasabahId = :nasabahId")
-    fun getByNasabah(nasabahId: Long): Flow<List<AlokasiDenganInfo>>
-
-    // Total kontribusi satu nasabah dalam satu tahun
     @Query("""
-        SELECT SUM(ap.nilaiRupiah) 
+        SELECT ap.* FROM alokasi_penjualan ap
+        JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
+        WHERE dpb.penjualanId = :penjualanId
+        ORDER BY ap.id
+    """)
+    suspend fun getByPenjualanOnce(penjualanId: Long): List<AlokasiPenjualanEntity>
+
+    @Query("""
+        SELECT SUM(ap.nilaiRupiah)
         FROM alokasi_penjualan ap
         JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
         JOIN penjualan_bsb pb ON dpb.penjualanId = pb.id

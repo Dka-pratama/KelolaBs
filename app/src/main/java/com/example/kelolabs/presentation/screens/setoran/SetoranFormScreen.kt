@@ -6,42 +6,42 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,7 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,25 +63,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.components.KartuDaftar
 import com.example.kelolabs.presentation.viewmodel.KategoriViewModel
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
 import com.example.kelolabs.presentation.viewmodel.SetoranViewModel
 import com.example.kelolabs.utils.WeightFormatter
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.ChevronRight
-
-
 
 private data class BarisSetoran(
     val kategoriId: Long,
     val namaKategori: String,
     val beratText: String,
-    val detailId: Long? = null // terisi kalau baris ini sudah ada di DB
+    val detailId: Long? = null
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,19 +88,7 @@ fun SetoranFormScreen(
 ) {
     val modeEdit = sesiId != null && nasabahId != null
     val nasabahList by nasabahViewModel.nasabahList.collectAsState()
-    val setoranTercatat by setoranViewModel.setoranList.collectAsState()
-    // Form setoran hanya untuk nasabah aktif.
     val nasabahAktif = nasabahList.filter { it.isActive }
-
-// Nasabah yang sudah punya setoran di daftar Setoran
-    val sudahDitambahkan = remember(setoranTercatat) {
-        setoranTercatat.map { it.detail.nasabahId }.toSet()
-    }
-
-// Aktif DAN belum ditambahkan
-    val nasabahTersedia = remember(nasabahAktif, sudahDitambahkan) {
-        nasabahAktif.filter { it.id !in sudahDitambahkan }
-    }
     val kategoriList by kategoriViewModel.kategoriList.collectAsState()
     val error by setoranViewModel.error.collectAsState()
     val isSaving by setoranViewModel.isSaving.collectAsState()
@@ -116,14 +98,14 @@ fun SetoranFormScreen(
     var selectedNasabahId by remember { mutableStateOf<Long?>(null) }
     var pilihNasabah by remember { mutableStateOf(false) }
     var cariNasabah by remember { mutableStateOf("") }
-    var kategoriMenuExpanded by remember { mutableStateOf(false) }
+    var pilihKategori by remember { mutableStateOf(false) }
     var alreadyFilled by remember { mutableStateOf(false) }
     val baris = remember { mutableStateListOf<BarisSetoran>() }
 
-    val nasabahFilter = remember(nasabahTersedia, cariNasabah) {
+    val nasabahFilter = remember(nasabahAktif, cariNasabah) {
         val q = cariNasabah.trim()
-        if (q.isBlank()) nasabahTersedia
-        else nasabahTersedia.filter {
+        if (q.isBlank()) nasabahAktif
+        else nasabahAktif.filter {
             it.nama.contains(q, ignoreCase = true) ||
                 it.rt.toString().contains(q) ||
                 it.rw.toString().contains(q)
@@ -163,19 +145,41 @@ fun SetoranFormScreen(
         }
     }
 
-    val totalGram = baris.sumOf { row ->
-        WeightFormatter.parseKg(row.beratText)?.let { WeightFormatter.kgToGram(it) } ?: 0L
-    }
+    val totalGram = baris.sumOf { gramDari(it) }
     val bisaSimpan = selectedNasabahId != null &&
         baris.isNotEmpty() &&
         baris.all { (WeightFormatter.parseKg(it.beratText) ?: 0.0) > 0.0 }
 
     val namaNasabahTampil = if (modeEdit) {
-        kartuEdit.firstOrNull()?.nasabah
-            ?.let { "${it.nama} (RT ${"%03d".format(it.rt)} / RW ${"%03d".format(it.rw)})" } ?: "Memuat..."
+        kartuEdit.firstOrNull()?.nasabah?.let {
+            formatNasabahLengkap(it.nama, it.rt, it.rw)
+        } ?: "Memuat..."
     } else {
         nasabahAktif.find { it.id == selectedNasabahId }
-            ?.let { "${it.nama} (RT ${"%03d".format(it.rt)} / RW ${"%03d".format(it.rw)})" } ?: ""
+            ?.let { formatNasabahLengkap(it.nama, it.rt, it.rw) } ?: ""
+    }
+
+    fun simpan() {
+        val nasabahId = selectedNasabahId ?: return
+        val sesi = sesiId
+        if (sesi != null) {
+            val dipakai = baris.mapNotNull { it.detailId }.toSet()
+            setoranViewModel.simpanEditSetoran(
+                sesiId = sesi,
+                nasabahId = nasabahId,
+                perubahan = baris.mapNotNull { row ->
+                    row.detailId?.let { it to gramDari(row) }
+                },
+                tambahan = baris.filter { it.detailId == null }
+                    .map { it.kategoriId to gramDari(it) },
+                hapus = kartuEdit.map { it.detail.id }.filter { it !in dipakai }
+            )
+        } else {
+            setoranViewModel.simpanSetoran(
+                nasabahId = nasabahId,
+                items = baris.map { row -> row.kategoriId to gramDari(row) }
+            )
+        }
     }
 
     Column(
@@ -197,15 +201,7 @@ fun SetoranFormScreen(
             error?.let { pesan -> item { ErrorMessage(pesan) } }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                KartuDaftar {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -215,146 +211,127 @@ fun SetoranFormScreen(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = namaNasabahTampil,
-                                onValueChange = {},
-                                readOnly = true,
-                                enabled = true,
-                                placeholder = { Text("Pilih nasabah") },
-                                trailingIcon = { if (!modeEdit) Icon(Icons.Default.Search, contentDescription = null) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary
-                                )
+                        Button(
+                            onClick = { pilihNasabah = true },
+                            enabled = !modeEdit,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = namaNasabahTampil.ifBlank { "Pilih nasabah" },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (!modeEdit) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .clickable { pilihNasabah = true }
-                                )
-                            }
                         }
                         if (pilihNasabah) {
-                            AlertDialog(
-                                onDismissRequest = { pilihNasabah = false; cariNasabah = "" },
-                                title = { Text("Pilih Nasabah") },
-                                text = {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = cariNasabah,
-                                            onValueChange = { cariNasabah = it },
-                                            placeholder = { Text("Cari nama / RT / RW") },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (nasabahTersedia.isEmpty()) {
-                                            Text("Semua nasabah aktif sudah ditambahkan", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        } else if (nasabahFilter.isEmpty()) {
-                                            Text("Tidak ada hasil", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        } else {
-
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(max = 400.dp)
-                                                    .verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            SheetPilihan(
+                                judul = "Pilih Nasabah",
+                                onDismiss = { pilihNasabah = false; cariNasabah = "" }
+                            ) {
+                                OutlinedTextField(
+                                    value = cariNasabah,
+                                    onValueChange = { cariNasabah = it },
+                                    placeholder = { Text("Cari nama / RT / RW") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                if (nasabahAktif.isEmpty()) {
+                                    Text(
+                                        text = "Belum ada nasabah aktif",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else if (nasabahFilter.isEmpty()) {
+                                    Text(
+                                        text = "Tidak ada hasil",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 400.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        nasabahFilter.forEach { nasabah ->
+                                            Card(
+                                                onClick = {
+                                                    selectedNasabahId = nasabah.id
+                                                    pilihNasabah = false
+                                                    cariNasabah = ""
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(16.dp),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                                ),
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                )
                                             ) {
-                                                nasabahFilter.forEach { nasabah ->
-                                                    Card(
-                                                        onClick = {
-                                                            selectedNasabahId = nasabah.id
-                                                            pilihNasabah = false
-                                                            cariNasabah = ""
-                                                        },
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        colors = CardDefaults.cardColors(
-                                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                                        ),
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                                        )
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(50.dp)
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                MaterialTheme.colorScheme.secondaryContainer
+                                                            ),
+                                                        contentAlignment = Alignment.Center
                                                     ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Person,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(27.dp),
+                                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                        )
+                                                    }
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = nasabah.nama,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
                                                         Row(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(horizontal = 16.dp, vertical = 16.dp),
                                                             verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
-                                                            // Avatar nasabah
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(50.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(
-                                                                        MaterialTheme.colorScheme.secondaryContainer
-                                                                    ),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Outlined.Person,
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(27.dp),
-                                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                                                )
-                                                            }
-
-                                                            // Informasi nasabah
-                                                            Column(
-                                                                modifier = Modifier.weight(1f),
-                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = nasabah.nama,
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    fontWeight = FontWeight.SemiBold,
-                                                                    color = MaterialTheme.colorScheme.onSurface
-                                                                )
-
-                                                                Row(
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector = Icons.Outlined.LocationOn,
-                                                                        contentDescription = null,
-                                                                        modifier = Modifier.size(15.dp),
-                                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                    )
-
-                                                                    Text(
-                                                                        text = "RT ${"%03d".format(nasabah.rt)} · RW ${"%03d".format(nasabah.rw)}",
-                                                                        style = MaterialTheme.typography.bodyMedium,
-                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                    )
-                                                                }
-                                                            }
-
-                                                            // Indikator pilih
                                                             Icon(
-                                                                imageVector = Icons.Outlined.ChevronRight,
-                                                                contentDescription = "Pilih nasabah",
+                                                                imageVector = Icons.Outlined.LocationOn,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(15.dp),
                                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                            )
+                                                            Text(
+                                                                text = "RT ${"%03d".format(nasabah.rt)} · RW ${"%03d".format(nasabah.rw)}",
+                                                                style = MaterialTheme.typography.bodyMedium,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                                             )
                                                         }
                                                     }
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.ChevronRight,
+                                                        contentDescription = "Pilih nasabah",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
                                                 }
                                             }
                                         }
                                     }
-                                },
-                                confirmButton = {},
-                                dismissButton = { TextButton(onClick = { pilihNasabah = false; cariNasabah = "" }) { Text("Tutup") } }
-                            )
+                                }
+                            }
                         }
                     }
                 }
@@ -371,43 +348,43 @@ fun SetoranFormScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Box {
-                        Button(
-                            onClick = { kategoriMenuExpanded = true },
-                            enabled = kategoriList.isNotEmpty(),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
+                    Button(
+                        onClick = { pilihKategori = true },
+                        enabled = kategoriList.isNotEmpty(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Tambah Kategori",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    if (pilihKategori) {
+                        SheetPilihan(
+                            judul = "Pilih Kategori",
+                            onDismiss = { pilihKategori = false },
+                            columnModifier = Modifier
+                                .heightIn(max = 480.dp)
+                                .verticalScroll(rememberScrollState())
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Tambah Kategori",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = kategoriMenuExpanded,
-                            onDismissRequest = { kategoriMenuExpanded = false }
-                        ) {
-                            val terpakai = baris.map { it.kategoriId }.toSet()
-                            val tersedia = kategoriList.filter { it.id !in terpakai }
-                            if (tersedia.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Semua kategori sudah dipakai") },
-                                    onClick = {},
-                                    enabled = false
+                            if (kategoriList.isEmpty()) {
+                                Text(
+                                    text = "Belum ada kategori",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
-                                tersedia.forEach { kategori ->
-                                    DropdownMenuItem(
-                                        text = { Text(kategori.namaKategori) },
+                                kategoriList.forEach { kategori ->
+                                    Card(
                                         onClick = {
                                             baris.add(
                                                 BarisSetoran(
@@ -416,9 +393,19 @@ fun SetoranFormScreen(
                                                     beratText = ""
                                                 )
                                             )
-                                            kategoriMenuExpanded = false
-                                        }
-                                    )
+                                            pilihKategori = false
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                        )
+                                    ) {
+                                        Text(
+                                            text = kategori.namaKategori,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.padding(16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -427,35 +414,24 @@ fun SetoranFormScreen(
             }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    if (baris.isEmpty()) {
+                if (baris.isEmpty()) {
+                    KartuDaftar {
                         Text(
                             text = "Belum ada kategori. Tambahkan kategori lalu isi beratnya.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp)
                         )
-                    } else {
-                        Column {
-                            baris.forEachIndexed { index, row ->
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        baris.forEachIndexed { index, row ->
+                            KartuDaftar {
                                 KategoriBaris(
                                     baris = row,
                                     onBeratChange = { baris[index] = row.copy(beratText = it) },
                                     onHapus = { baris.removeAt(index) }
                                 )
-                                if (index != baris.lastIndex) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                    )
-                                }
                             }
                         }
                     }
@@ -463,17 +439,7 @@ fun SetoranFormScreen(
             }
         }
 
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
+        KartuDaftar(modifier = Modifier.padding(16.dp)) {
             Column(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -484,39 +450,18 @@ fun SetoranFormScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Total Berat (${baris.size} kategori)",
+                        text = "Total Berat (${baris.size} timbangan)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = WeightFormatter.formatRingkas(totalGram),
+                        text = WeightFormatter.format(totalGram),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Button(
-                    onClick = {
-                        val nasabahId = selectedNasabahId ?: return@Button
-                        val sesi = sesiId
-                        if (sesi != null) {
-                            val dipakai = baris.mapNotNull { it.detailId }.toSet()
-                            setoranViewModel.simpanEditSetoran(
-                                sesiId = sesi,
-                                nasabahId = nasabahId,
-                                perubahan = baris.mapNotNull { row ->
-                                    row.detailId?.let { it to gramDari(row) }
-                                },
-                                tambahan = baris.filter { it.detailId == null }
-                                    .map { it.kategoriId to gramDari(it) },
-                                hapus = kartuEdit.map { it.detail.id }.filter { it !in dipakai }
-                            )
-                        } else {
-                            setoranViewModel.simpanSetoran(
-                                nasabahId = nasabahId,
-                                items = baris.map { row -> row.kategoriId to gramDari(row) }
-                            )
-                        }
-                    },
+                    onClick = { simpan() },
                     enabled = bisaSimpan && !isSaving,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -533,6 +478,38 @@ fun SetoranFormScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetPilihan(
+    judul: String,
+    onDismiss: () -> Unit,
+    columnModifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .then(columnModifier),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = judul,
+                style = MaterialTheme.typography.titleMedium
+            )
+            content()
+        }
+    }
+}
+
+private fun formatNasabahLengkap(nama: String, rt: Int, rw: Int): String =
+    "$nama (RT ${"%03d".format(rt)} / RW ${"%03d".format(rw)})"
+
 @Composable
 private fun KategoriBaris(
     baris: BarisSetoran,
@@ -542,7 +519,7 @@ private fun KategoriBaris(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -558,7 +535,7 @@ private fun KategoriBaris(
             value = baris.beratText,
             onValueChange = onBeratChange,
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
+            textStyle = MaterialTheme.typography.titleMedium.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.End
             ),
@@ -569,7 +546,7 @@ private fun KategoriBaris(
                     if (baris.beratText.isEmpty()) {
                         Text(
                             text = "0",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.End
                         )
@@ -578,7 +555,7 @@ private fun KategoriBaris(
                 }
             },
             modifier = Modifier
-                .width(72.dp)
+                .width(88.dp)
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -588,7 +565,7 @@ private fun KategoriBaris(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = MaterialTheme.shapes.small
                 )
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp)
         )
         Text(
             text = "kg",

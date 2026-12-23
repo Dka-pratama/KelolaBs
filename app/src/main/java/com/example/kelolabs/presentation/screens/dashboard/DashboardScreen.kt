@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.dashboard
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +26,6 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Recycling
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,13 +36,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.AppHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
+import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.KartuRingkasan
 import com.example.kelolabs.presentation.components.LoadingIndicator
 import com.example.kelolabs.presentation.navigation.Routes
 import com.example.kelolabs.presentation.viewmodel.AktivitasTanggal
@@ -147,17 +144,17 @@ private fun MetricGrid(state: DashboardUiState) {
             modifier = Modifier.height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MetricCard(
+            KartuRingkasan(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 label = "Total Nasabah",
-                value = state.totalNasabah.toString(),
+                nilai = state.totalNasabah.toString(),
                 sub = "Nasabah aktif",
                 icon = Icons.Default.Group
             )
-            MetricCard(
+            KartuRingkasan(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 label = "Total Setoran",
-                value = WeightFormatter.format(state.totalBeratMasukGram),
+                nilai = WeightFormatter.format(state.totalBeratMasukGram),
                 sub = "${state.jumlahSetoran} transaksi",
                 icon = Icons.Default.Recycling
             )
@@ -166,90 +163,21 @@ private fun MetricGrid(state: DashboardUiState) {
             modifier = Modifier.height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MetricCard(
+            KartuRingkasan(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 label = "Belum Terjual",
-                value = WeightFormatter.format(state.stokTersediaGram),
+                nilai = WeightFormatter.format(state.stokTersediaGram),
                 sub = "${state.kategoriAktif} kategori aktif",
                 icon = Icons.Default.Inventory2
             )
-            MetricCard(
+            KartuRingkasan(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 label = "Total Penjualan",
-                value = CurrencyFormatter.format(state.totalPenjualan),
+                nilai = CurrencyFormatter.format(state.totalPenjualan),
                 sub = "${state.jumlahPenjualan} transaksi",
                 icon = Icons.Default.Payments,
-                valueColor = MaterialTheme.colorScheme.primary
+                warnaNilai = MaterialTheme.colorScheme.primary
             )
-        }
-    }
-}
-
-@Composable
-private fun MetricCard(
-    label: String,
-    value: String,
-    sub: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            Column {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = valueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = sub,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }
@@ -259,15 +187,7 @@ private fun ActivityChart(data: List<AktivitasTanggal>) {
     val max = data.maxOfOrNull { it.beratGram } ?: 0L
     val total = data.sumOf { it.beratGram }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -305,50 +225,50 @@ private fun ActivityChart(data: List<AktivitasTanggal>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(128.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                data.forEach { kegiatan ->
-                    val fraction = if (max <= 0L) 0f else kegiatan.beratGram.toFloat() / max
-                    val tertinggi = max > 0L && kegiatan.beratGram == max
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(128.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    data.forEach { kegiatan ->
+                        val fraction = if (max <= 0L) 0f else kegiatan.beratGram.toFloat() / max
+                        val tertinggi = max > 0L && kegiatan.beratGram == max
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.BottomCenter
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .widthIn(max = 24.dp)
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(fraction.coerceAtLeast(0.02f))
-                                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                    .background(
-                                        if (tertinggi) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.secondaryContainer
-                                    )
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .widthIn(max = 24.dp)
+                                        .fillMaxWidth()
+                                        .fillMaxHeight(fraction.coerceAtLeast(0.02f))
+                                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                        .background(
+                                            if (tertinggi) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.secondaryContainer
+                                        )
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = kegiatan.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (tertinggi) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = kegiatan.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (tertinggi) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
-            }
             }
         }
     }
@@ -379,15 +299,7 @@ private fun RecentTransactions(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-        ) {
+        KartuDaftar {
             if (items.isEmpty()) {
                 Text(
                     text = "Belum ada transaksi",
@@ -398,15 +310,8 @@ private fun RecentTransactions(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                Column {
-                    items.forEachIndexed { index, item ->
-                        if (index > 0) {
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            )
-                        }
-                        TransactionRow(item)
-                    }
+                items.forEachIndexed { index, item ->
+                    DaftarBaris(index) { TransactionRow(item) }
                 }
             }
         }

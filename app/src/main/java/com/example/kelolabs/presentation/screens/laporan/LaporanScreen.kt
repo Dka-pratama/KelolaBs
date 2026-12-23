@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.laporan
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Recycling
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.KartuDaftar
 import com.example.kelolabs.presentation.navigation.navigateTo
 import com.example.kelolabs.presentation.navigation.navigateToSetoranRiwayat
 import com.example.kelolabs.presentation.navigation.Routes
@@ -80,7 +79,7 @@ fun LaporanScreen(
                 KartuLaporan(
                     icon = Icons.Outlined.Recycling,
                     title = "Laporan Setoran",
-                    subtitle = "$jumlahSesi transaksi • ${WeightFormatter.formatRingkas(totalGram)} masuk",
+                    subtitle = "$jumlahSesi transaksi • ${WeightFormatter.format(totalGram)} masuk",
                     onClick = { navController.navigateToSetoranRiwayat() }
                 )
             }
@@ -90,6 +89,14 @@ fun LaporanScreen(
                     title = "Laporan Penjualan",
                     subtitle = "${penjualanSelesai.size} penjualan BSB • ${CurrencyFormatter.format(totalPenjualan)}",
                     onClick = { navController.navigateTo(Routes.PENJUALAN_RIWAYAT) }
+                )
+            }
+            item {
+                KartuLaporan(
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    title = "Laporan Keuangan",
+                    subtitle = "Riwayat kasbon dan pembayaran",
+                    onClick = { navController.navigateTo(Routes.LAPORAN_KEUANGAN) }
                 )
             }
             item {
@@ -111,15 +118,7 @@ private fun KartuLaporan(
     subtitle: String,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    ) {
+    KartuDaftar(modifier = Modifier.clickable { onClick() }) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,

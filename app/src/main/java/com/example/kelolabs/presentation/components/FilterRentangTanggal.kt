@@ -1,19 +1,13 @@
 package com.example.kelolabs.presentation.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -27,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.kelolabs.utils.DateFormatter
 
-// Dua field tanggal + dialog pemilih; menandai filter "Dari" dan "Sampai".
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterRentangTanggal(
@@ -43,17 +36,21 @@ fun FilterRentangTanggal(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TanggalField(
+        BidangPilihan(
             label = "Dari Tanggal",
-            value = dari,
+            nilai = DateFormatter.formatTanggal(dari),
+            onClick = { picker = 0 },
             modifier = Modifier.weight(1f),
-            onClick = { picker = 0 }
+            ikon = Icons.Default.CalendarMonth,
+            ukuranIkon = 18.dp
         )
-        TanggalField(
+        BidangPilihan(
             label = "Sampai Tanggal",
-            value = sampai,
+            nilai = DateFormatter.formatTanggal(sampai),
+            onClick = { picker = 1 },
             modifier = Modifier.weight(1f),
-            onClick = { picker = 1 }
+            ikon = Icons.Default.CalendarMonth,
+            ukuranIkon = 18.dp
         )
     }
 
@@ -81,38 +78,5 @@ fun FilterRentangTanggal(
                 DatePicker(state = state)
             }
         }
-    }
-}
-
-@Composable
-private fun TanggalField(
-    label: String,
-    value: Long,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Box(modifier) {
-        OutlinedTextField(
-            value = DateFormatter.formatTanggal(value),
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-            trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            textStyle = MaterialTheme.typography.bodyMedium,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(onClick = onClick)
-        )
     }
 }

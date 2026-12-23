@@ -3,6 +3,7 @@ package com.example.kelolabs.presentation.screens.nasabah
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,14 +17,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -45,6 +49,8 @@ import com.example.kelolabs.data.entity.NasabahEntity
 import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.EmptyState
 import com.example.kelolabs.presentation.components.LoadingIndicator
+import com.example.kelolabs.presentation.components.PemisahDaftar
+import com.example.kelolabs.presentation.components.TambahFab
 import com.example.kelolabs.presentation.navigation.Routes
 import com.example.kelolabs.presentation.navigation.navigateToNasabahDetail
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
@@ -59,15 +65,14 @@ fun NasabahListScreen(
     val isLoading by viewModel.isLoading.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
+    var urutan by remember { mutableStateOf(UrutanNasabah.A_Z) }
+    var bukaUrutan by remember { mutableStateOf(false) }
+    var nonaktifTerbuka by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { navController.navigate(Routes.NASABAH_FORM) }
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Tambah Nasabah")
-            }
+            TambahFab(onClick = { navController.navigate(Routes.NASABAH_FORM) })
         }
     ) { paddingValues ->
         Column(
@@ -111,6 +116,31 @@ fun NasabahListScreen(
                     )
                 )
 
+                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                    OutlinedButton(onClick = { bukaUrutan = true }) {
+                        Text(urutan.label)
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = bukaUrutan,
+                        onDismissRequest = { bukaUrutan = false }
+                    ) {
+                        UrutanNasabah.entries.forEach { pilihan ->
+                            DropdownMenuItem(
+                                text = { Text(pilihan.label) },
+                                onClick = {
+                                    urutan = pilihan
+                                    bukaUrutan = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 if (nasabahList.isEmpty()) {
                     EmptyState(
                         message = if (searchQuery.isNotBlank()) {
@@ -122,8 +152,8 @@ fun NasabahListScreen(
                         modifier = Modifier.weight(1f)
                     )
                 } else {
-                    val aktif = nasabahList.filter { it.isActive }
-                    val nonaktif = nasabahList.filterNot { it.isActive }
+                    val aktif = nasabahList.filter { it.isActive }.urutkan(urutan)
+                    val nonaktif = nasabahList.filterNot { it.isActive }.urutkan(urutan)
 
                     LazyColumn(
                         modifier = Modifier.weight(1f),
@@ -147,23 +177,46 @@ fun NasabahListScreen(
 
                         if (nonaktif.isNotEmpty()) {
                             item {
-                                Text(
-                                    text = "Nonaktif",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { nonaktifTerbuka = !nonaktifTerbuka }
+                                        .padding(start = 4.dp, end = 4.dp, top = 20.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Nonaktif (${nonaktif.size})",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = if (nonaktifTerbuka) {
+                                            Icons.Default.KeyboardArrowUp
+                                        } else {
+                                            Icons.Default.KeyboardArrowDown
+                                        },
+                                        contentDescription = if (nonaktifTerbuka) {
+                                            "Sembunyikan nasabah nonaktif"
+                                        } else {
+                                            "Tampilkan nasabah nonaktif"
+                                        },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            itemsIndexed(nonaktif) { index, nasabah ->
-                                NasabahRow(
-                                    nasabah = nasabah,
-                                    isFirst = index == 0,
-                                    isLast = index == nonaktif.lastIndex,
-                                    muted = true,
-                                    onClick = {
-                                        navController.navigateToNasabahDetail(nasabah.id)
-                                    }
-                                )
+                            if (nonaktifTerbuka) {
+                                itemsIndexed(nonaktif) { index, nasabah ->
+                                    NasabahRow(
+                                        nasabah = nasabah,
+                                        isFirst = index == 0,
+                                        isLast = index == nonaktif.lastIndex,
+                                        muted = true,
+                                        onClick = {
+                                            navController.navigateToNasabahDetail(nasabah.id)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -171,6 +224,20 @@ fun NasabahListScreen(
             }
         }
     }
+}
+
+private enum class UrutanNasabah(val label: String) {
+    A_Z("A - Z"),
+    Z_A("Z - A"),
+    PERTAMA("Pertama bergabung"),
+    BARU("Baru bergabung")
+}
+
+private fun List<NasabahEntity>.urutkan(urutan: UrutanNasabah): List<NasabahEntity> = when (urutan) {
+    UrutanNasabah.A_Z -> sortedBy { it.nama.lowercase() }
+    UrutanNasabah.Z_A -> sortedByDescending { it.nama.lowercase() }
+    UrutanNasabah.PERTAMA -> sortedBy { it.createdAt }
+    UrutanNasabah.BARU -> sortedByDescending { it.createdAt }
 }
 
 @Composable
@@ -237,10 +304,7 @@ private fun NasabahRow(
             )
         }
         if (!isLast) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
+            PemisahDaftar()
         }
     }
 }

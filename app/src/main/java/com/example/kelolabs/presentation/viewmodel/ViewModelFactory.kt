@@ -10,7 +10,7 @@ class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory
         @Suppress("UNCHECKED_CAST")
         return when {
             modelClass.isAssignableFrom(NasabahViewModel::class.java) ->
-                NasabahViewModel(app.nasabahRepository) as T
+                NasabahViewModel(app.nasabahRepository, app.database.mutasiKasbonDao()) as T
 
             modelClass.isAssignableFrom(KategoriViewModel::class.java) ->
                 KategoriViewModel(app.kategoriRepository) as T
@@ -30,11 +30,15 @@ class ViewModelFactory(private val app: KelolaBsApp) : ViewModelProvider.Factory
                     app.database.mutasiKasbonDao(),
                     app.pengaturanRepository,
                     app.database.alokasiPenjualanDao(),
-                    app.database.pembagianTahunanDao()
+                    app.database.pembagianTahunanDao(),
+                    app.database.penjualanBsbDao()
                 ) as T
 
             modelClass.isAssignableFrom(LaporanViewModel::class.java) ->
                 LaporanViewModel(app.laporanManager) as T
+
+            modelClass.isAssignableFrom(LaporanKeuanganViewModel::class.java) ->
+                LaporanKeuanganViewModel(app.database.mutasiKasbonDao()) as T
 
             modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
                 DashboardViewModel(

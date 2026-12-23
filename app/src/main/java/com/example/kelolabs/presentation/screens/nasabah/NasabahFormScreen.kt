@@ -17,8 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.components.KartuDaftar
 import com.example.kelolabs.presentation.viewmodel.NasabahViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +64,6 @@ fun NasabahFormScreen(
     var dtks by remember { mutableStateOf(false) }
     var submitRequested by remember { mutableStateOf(false) }
 
-    // Kalau edit, isi form dengan data lama
     LaunchedEffect(nasabahId) {
         if (nasabahId != null) {
             viewModel.pilihNasabah(nasabahId)
@@ -115,13 +113,7 @@ fun NasabahFormScreen(
             error?.let { item { ErrorMessage(message = it) } }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                KartuDaftar {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -225,9 +217,10 @@ fun NasabahFormScreen(
                         val rtFix = rt.padStart(3, '0').toIntOrNull() ?: 0
                         val rwFix = rw.padStart(3, '0').toIntOrNull() ?: 0
                         val nikFix = nik.trim()
-                        if (isEdit && nasabahId != null) {
+                        val idEdit = nasabahId
+                        if (idEdit != null) {
                             viewModel.ubahNasabah(
-                                id = nasabahId,
+                                id = idEdit,
                                 nama = nama,
                                 nik = nikFix,
                                 dtks = dtks,

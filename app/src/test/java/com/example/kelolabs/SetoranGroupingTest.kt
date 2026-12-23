@@ -27,6 +27,7 @@ class SetoranGroupingTest {
             nasabahId = nasabahId,
             kategoriId = 1,
             beratGram = beratGram,
+            sisaBeratGram = if (status == "SOLD") 0L else beratGram,
             status = status,
             createdAt = createdAt
         ),
@@ -84,6 +85,9 @@ class SetoranGroupingTest {
 
         assertEquals(StatusSetoran.SEBAGIAN, sebagian.status)
         assertEquals(1500L, sebagian.totalGram)
+        assertEquals(500L, sebagian.sisaGram)
+        assertEquals(listOf(0L, 500L), sebagian.rincian.map { it.second })
         assertEquals(StatusSetoran.BELUM, belum.status)
+        assertEquals(700L, belum.sisaGram)
     }
 }

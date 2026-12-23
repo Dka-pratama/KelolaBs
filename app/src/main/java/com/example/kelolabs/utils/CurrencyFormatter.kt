@@ -4,15 +4,9 @@ import java.text.NumberFormat
 import java.util.Locale
 
 object CurrencyFormatter {
-    private val locale = Locale("id", "ID")
-    private val format = NumberFormat.getCurrencyInstance(locale)
+    private val format = NumberFormat.getCurrencyInstance(Locale("id", "ID"))
 
-    fun format (amount: Long): String {
-        return format.format(amount)
-            .replace(",00", "")
-    }
-
-    fun formatTanpaSimbol(amount: Long): String {
-        return NumberFormat.getCurrencyInstance(locale).format(amount)
+    fun format(amount: Long): String {
+        return format.format(amount).replace(",00", "")
     }
 }

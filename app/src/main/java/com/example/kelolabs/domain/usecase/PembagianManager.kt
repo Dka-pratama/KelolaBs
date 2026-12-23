@@ -23,10 +23,6 @@ class PembagianManager(
         return pembagianRepo.getPembagianByPeriode(periodeId)
     }
 
-    fun getPembagianByNasabah(nasabahId: Long): Flow<List<PembagianDenganNasabah>> {
-        return pembagianRepo.getPembagianByNasabah(nasabahId)
-    }
-
     // Hitung dan preview pembagian — belum disimpan
     suspend fun previewPembagian(tahun: Int): PreviewPembagian {
         val tahunStr = tahun.toString()

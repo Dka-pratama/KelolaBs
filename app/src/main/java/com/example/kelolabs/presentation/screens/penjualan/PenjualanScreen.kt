@@ -1,36 +1,29 @@
 package com.example.kelolabs.presentation.screens.penjualan
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,12 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.domain.usecase.StokKategori
-import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.AppHeader
 import com.example.kelolabs.presentation.components.EmptyState
 import com.example.kelolabs.presentation.components.ErrorMessage
+import com.example.kelolabs.presentation.components.KartuDaftar
 import com.example.kelolabs.presentation.navigation.Routes
 import com.example.kelolabs.presentation.viewmodel.PenjualanViewModel
-import com.example.kelolabs.utils.CurrencyFormatter
 import com.example.kelolabs.utils.WeightFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,23 +54,32 @@ fun PenjualanScreen(
 ) {
     val stokPerKategori by viewModel.stokPerKategori.collectAsState()
     val kategoriTerpilih by viewModel.kategoriTerpilih.collectAsState()
-    val hargaInput by viewModel.hargaInput.collectAsState()
-    val preview by viewModel.preview.collectAsState()
+    val beratInput by viewModel.beratInput.collectAsState()
+    val resetTeksBerat by viewModel.resetTeksBerat.collectAsState()
     val error by viewModel.error.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
 
-    val totalBerat = stokPerKategori
-        .filter { it.kategoriId in kategoriTerpilih }
-        .sumOf { it.totalBeratGram }
+    val totalBerat = kategoriTerpilih.sumOf { beratInput[it] ?: 0L }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            ContextualHeader(
-                title = "Penjualan ke BSB",
-                subtitle = "Pilih stok kategori & harga beli BSB",
-                onBack = { navController.popBackStack() }
-            )
+        topBar = { AppHeader() },
+        bottomBar = {
+            if (stokPerKategori.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(16.dp)
+                ) {
+                    TotalBeratPenjualanSection(
+                        totalBerat = totalBerat,
+                        bisaLanjut = totalBerat > 0L && !isLoading,
+                        onJualSemua = { viewModel.jualSemua() },
+                        onLanjut = { navController.navigate(Routes.PENJUALAN_ATUR_HARGA) }
+                    )
+                }
+            }
         }
     ) { paddingValues ->
         LazyColumn(
@@ -87,6 +89,14 @@ fun PenjualanScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Text(
+                    text = "Penjualan ke BSB",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
             error?.let { item { ErrorMessage(it) } }
 
             if (stokPerKategori.isEmpty()) {
@@ -105,23 +115,14 @@ fun PenjualanScreen(
             } else {
                 items(stokPerKategori, key = { it.kategoriId }) { stok ->
                     val dipilih = stok.kategoriId in kategoriTerpilih
-                    val harga = hargaInput[stok.kategoriId] ?: 0L
 
                     KategoriPenjualanCard(
                         stok = stok,
                         dipilih = dipilih,
-                        harga = harga,
+                        beratGram = beratInput[stok.kategoriId] ?: 0L,
+                        resetTeks = resetTeksBerat,
                         onToggle = { viewModel.toggleKategori(stok.kategoriId) },
-                        onHarga = { viewModel.setHarga(stok.kategoriId, it) }
-                    )
-                }
-
-                item {
-                    TotalPenjualanSection(
-                        totalBerat = totalBerat,
-                        totalPenjualan = preview?.totalPenjualan ?: 0L,
-                        bisaLanjut = preview != null && !isLoading,
-                        onLanjut = { navController.navigate(Routes.PENJUALAN_KONFIRMASI) }
+                        onBerat = { viewModel.setBerat(stok.kategoriId, it) }
                     )
                 }
             }
@@ -133,11 +134,17 @@ fun PenjualanScreen(
 private fun KategoriPenjualanCard(
     stok: StokKategori,
     dipilih: Boolean,
-    harga: Long,
+    beratGram: Long,
+    resetTeks: Int,
     onToggle: () -> Unit,
-    onHarga: (Long) -> Unit
+    onBerat: (Long) -> Unit
 ) {
+    var teksBerat by remember(stok.kategoriId, resetTeks) {
+        mutableStateOf(if (beratGram > 0L) WeightFormatter.formatAngka(beratGram) else "")
+    }
+
     Card(
+        onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -164,91 +171,44 @@ private fun KategoriPenjualanCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = dipilih, onCheckedChange = { onToggle() })
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = stok.namaKategori,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Tersedia: ${WeightFormatter.formatRingkas(stok.totalBeratGram)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (dipilih) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = "Dipilih",
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = stok.namaKategori,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Tersedia: ${WeightFormatter.format(stok.totalBeratGram)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
 
             if (dipilih) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-                Row(
+                OutlinedTextField(
+                    value = teksBerat,
+                    onValueChange = {
+                        teksBerat = it
+                        onBerat(WeightFormatter.kgToGram(WeightFormatter.parseKg(it) ?: 0.0))
+                    },
+                    label = { Text("Berat (kg)") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    OutlinedTextField(
-                        value = if (harga > 0) harga.toString() else "",
-                        onValueChange = { onHarga(it.toLongOrNull() ?: 0L) },
-                        label = { Text("Harga BSB (Rp/kg)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Subtotal",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = CurrencyFormatter.format(stok.totalBeratGram * harga / 1000L),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TotalPenjualanSection(
+private fun TotalBeratPenjualanSection(
     totalBerat: Long,
-    totalPenjualan: Long,
     bisaLanjut: Boolean,
+    onJualSemua: () -> Unit,
     onLanjut: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
+    KartuDaftar {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,46 +222,34 @@ private fun TotalPenjualanSection(
             ) {
                 Text(
                     text = "Total Berat Dijual",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = WeightFormatter.formatRingkas(totalBerat),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                Text(
+                    text = WeightFormatter.format(totalBerat),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Total Penjualan",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = CurrencyFormatter.format(totalPenjualan),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            Button(
-                onClick = onLanjut,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = bisaLanjut
-            ) {
-                Text("Lanjut ke Konfirmasi")
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
+                OutlinedButton(
+                    onClick = onJualSemua,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text("Jual Semua")
+                }
+                Button(
+                    onClick = onLanjut,
+                    modifier = Modifier.weight(1f),
+                    enabled = bisaLanjut,
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text("Lanjut Atur Harga")
+                }
             }
         }
     }

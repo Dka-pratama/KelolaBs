@@ -35,6 +35,9 @@ interface PenjualanBsbDao {
     @Query("UPDATE penjualan_bsb SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String)
 
+    @Query("SELECT COALESCE(SUM(totalPenjualan), 0) FROM penjualan_bsb WHERE status = 'COMPLETED'")
+    suspend fun getTotalPenjualan(): Long
+
     // Total penjualan dalam satu tahun (untuk pembagian tahunan)
     @Query("""
         SELECT SUM(totalPenjualan) FROM penjualan_bsb 

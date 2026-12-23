@@ -28,6 +28,13 @@ interface DetailSetoranDao {
     @Query("SELECT * FROM detail_setoran WHERE id = :id")
     suspend fun getById(id: Long): DetailSetoranEntity?
 
+    @Query("""
+        SELECT * FROM detail_setoran
+        WHERE kategoriId = :kategoriId AND status = 'AVAILABLE' AND sisaBeratGram > 0
+        ORDER BY id
+    """)
+    suspend fun getStokByKategori(kategoriId: Long): List<DetailSetoranEntity>
+
     @Transaction
     @Query("SELECT * FROM detail_setoran WHERE sesiId = :sesiId")
     fun getBySesi(sesiId: Long): Flow<List<DetailSetoranDenganInfo>>
@@ -37,7 +44,7 @@ interface DetailSetoranDao {
     fun getByNasabah(nasabahId: Long): Flow<List<DetailSetoranDenganInfo>>
 
     @Transaction
-    @Query("SELECT * FROM detail_setoran WHERE status = 'AVAILABLE'")
+    @Query("SELECT * FROM detail_setoran WHERE status = 'AVAILABLE' AND sisaBeratGram > 0")
     fun getStokAvailable(): Flow<List<DetailSetoranDenganInfo>>
 
     @Transaction
@@ -46,31 +53,22 @@ interface DetailSetoranDao {
 
     @Query(
         """
-            SELECT kategoriId, SUM(beratGram) as totalBerat
+            SELECT kategoriId, SUM(sisaBeratGram) as totalBerat
             FROM detail_setoran
-            WHERE status = 'AVAILABLE'
+            WHERE status = 'AVAILABLE' AND sisaBeratGram > 0
             GROUP BY kategoriId
         """
     )
     fun getRekapBeratPerKategori(): Flow<List<RekapBeratKategori>>
 
-    @Query("UPDATE detail_setoran SET status = 'SOLD' WHERE id = :id")
-    suspend fun updateStatusSold(id: Long)
+    @Query("UPDATE detail_setoran SET sisaBeratGram = :sisa, status = :status WHERE id = :id")
+    suspend fun updateSisa(id: Long, sisa: Long, status: String)
 
-    // Kembalikan stok saat penjualan dibatalkan.
     @Query("""
-        UPDATE detail_setoran
-        SET status = 'AVAILABLE'
-        WHERE id IN (
-            SELECT ap.detailSetoranId
-            FROM alokasi_penjualan ap
-            JOIN detail_penjualan_bsb dpb ON ap.detailPenjualanId = dpb.id
-            WHERE dpb.penjualanId = :penjualanId
-        )
+        DELETE FROM detail_setoran
+        WHERE sesiId = :sesiId AND nasabahId = :nasabahId
+          AND status = 'AVAILABLE' AND sisaBeratGram = beratGram
     """)
-    suspend fun updateStatusAvailableByPenjualan(penjualanId: Long)
-
-    @Query("DELETE FROM detail_setoran WHERE sesiId = :sesiId AND nasabahId = :nasabahId AND status = 'AVAILABLE'")
     suspend fun hapusByNasabahDiSesi(sesiId: Long, nasabahId: Long): Int
 
 }

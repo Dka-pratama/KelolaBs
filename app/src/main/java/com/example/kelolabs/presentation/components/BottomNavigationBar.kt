@@ -26,7 +26,10 @@ fun BottomNavigationBar(
             "Nasabah", "nasabah_list", Icons.Default.People
         ),
         BottomNavItem(
-            "Setoran", "setoran", Icons.Default.Recycling
+            "Setoran", "setoran_utama", Icons.Default.Recycling
+        ),
+        BottomNavItem(
+            "Penjualan", "penjualan", Icons.Default.ShoppingCart
         ),
         BottomNavItem(
             "Lainnya", "lainnya", Icons.Default.GridOn

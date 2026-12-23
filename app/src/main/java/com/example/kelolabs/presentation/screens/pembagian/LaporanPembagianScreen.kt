@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.pembagian
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,10 +23,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.kelolabs.presentation.components.ContextualHeader
 import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.PemisahDaftar
 import com.example.kelolabs.presentation.components.PilihTahun
 import com.example.kelolabs.presentation.components.StatusPembayaranBadge
+import com.example.kelolabs.presentation.components.TombolExportLaporan
 import com.example.kelolabs.presentation.viewmodel.PembagianViewModel
+import com.example.kelolabs.utils.BagianLaporan
 import com.example.kelolabs.utils.CurrencyFormatter
+import com.example.kelolabs.utils.LaporanEkspor
 import java.util.Calendar
 
 @Composable
@@ -60,6 +60,60 @@ fun LaporanPembagianScreen(
 
     val sudahDibayar = pembagianList.filter { it.pembagian.statusPembayaran == "PAID" }
     val belumDibayar = pembagianList.filter { it.pembagian.statusPembayaran != "PAID" }
+    val laporan = remember(
+        tahun, totalGross, bagianPengelola, bagianNasabah, pembagianList
+    ) {
+        LaporanEkspor(
+            judul = "Laporan Pembagian Hasil",
+            subjudul = "Tahun Buku $tahun",
+            namaFile = "laporan-pembagian-$tahun",
+            ringkasan = listOf(
+                "Total Pendapatan Tahunan" to CurrencyFormatter.format(totalGross),
+                "Bagian Pengelola" to CurrencyFormatter.format(bagianPengelola),
+                "Bagian Nasabah" to CurrencyFormatter.format(bagianNasabah)
+            ),
+            bagian = buildList {
+                add(
+                    BagianLaporan(
+                        judul = "Rekap Penyaluran Nasabah",
+                        header = listOf("Status", "Jumlah Nasabah", "Nominal"),
+                        baris = listOf(
+                            listOf(
+                                "Sudah Dibayarkan",
+                                sudahDibayar.size.toString(),
+                                CurrencyFormatter.format(sudahDibayar.sumOf { it.pembagian.jumlahDiterima })
+                            ),
+                            listOf(
+                                "Menunggu Pembayaran",
+                                belumDibayar.size.toString(),
+                                CurrencyFormatter.format(belumDibayar.sumOf { it.pembagian.jumlahDiterima })
+                            )
+                        ),
+                        bobotKolom = listOf(2f, 1f, 1.5f)
+                    )
+                )
+                if (pembagianList.isNotEmpty()) {
+                    add(
+                        BagianLaporan(
+                            judul = "Rincian Pembagian Nasabah",
+                            header = listOf("Nasabah", "Kontribusi", "Diterima", "Status"),
+                            baris = pembagianList
+                                .sortedBy { it.nasabah.nama.lowercase() }
+                                .map {
+                                    listOf(
+                                        it.nasabah.nama,
+                                        CurrencyFormatter.format(it.pembagian.totalKontribusi),
+                                        CurrencyFormatter.format(it.pembagian.jumlahDiterima),
+                                        if (it.pembagian.statusPembayaran == "PAID") "Lunas" else "Menunggu"
+                                    )
+                                },
+                            bobotKolom = listOf(2f, 1.4f, 1.4f, 1f)
+                        )
+                    )
+                }
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -86,15 +140,11 @@ fun LaporanPembagianScreen(
             }
 
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                TombolExportLaporan(laporan = laporan)
+            }
+
+            item {
+                KartuDaftar {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -111,10 +161,7 @@ fun LaporanPembagianScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
+                        PemisahDaftar()
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             KolomNilai(
                                 label = "Bagian Pengelola",
@@ -147,10 +194,7 @@ fun LaporanPembagianScreen(
                             nominal = sudahDibayar.sumOf { it.pembagian.jumlahDiterima },
                             lunas = true
                         )
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                        )
+                        PemisahDaftar()
                         BarisPenyaluran(
                             judul = "Menunggu Pembayaran",
                             jumlahNasabah = belumDibayar.size,

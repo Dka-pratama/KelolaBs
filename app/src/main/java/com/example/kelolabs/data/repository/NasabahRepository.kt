@@ -141,7 +141,7 @@ class NasabahRepository(
     }
 
     fun observePersenPengelola(): Flow<Int> {
-        return pengaturanDao.observe().map { it?.persentasePengelola ?: 2 }
+        return pengaturanDao.observe().map { it?.persentasePengelola ?: 10 }
     }
 
     fun getNilaiSetoran(id: Long): Flow<List<NilaiSetoran>> {

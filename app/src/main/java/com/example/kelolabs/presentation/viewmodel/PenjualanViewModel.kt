@@ -18,13 +18,18 @@ class PenjualanViewModel(
     private val _stokPerKategori = MutableStateFlow<List<StokKategori>>(emptyList())
     val stokPerKategori: StateFlow<List<StokKategori>> = _stokPerKategori.asStateFlow()
 
-    // Kategori yang dipilih untuk dijual
     private val _kategoriTerpilih = MutableStateFlow<Set<Long>>(emptySet())
     val kategoriTerpilih: StateFlow<Set<Long>> = _kategoriTerpilih.asStateFlow()
 
-    // Harga yang diinput per kategori
     private val _hargaInput = MutableStateFlow<Map<Long, Long>>(emptyMap())
     val hargaInput: StateFlow<Map<Long, Long>> = _hargaInput.asStateFlow()
+
+    // Berat yang benar-benar dijual (gram), bukan seluruh stok.
+    private val _beratInput = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    val beratInput: StateFlow<Map<Long, Long>> = _beratInput.asStateFlow()
+
+    private val _resetTeksBerat = MutableStateFlow(0)
+    val resetTeksBerat: StateFlow<Int> = _resetTeksBerat.asStateFlow()
 
     private val _preview = MutableStateFlow<PreviewPenjualan?>(null)
     val preview: StateFlow<PreviewPenjualan?> = _preview.asStateFlow()
@@ -52,11 +57,10 @@ class PenjualanViewModel(
             try {
                 val stok = manager.getStokPerKategori()
                 _stokPerKategori.value = stok
-                val bawaan = stok
-                    .filter { it.hargaPerKg > 0 }
-                    .associate { it.kategoriId to it.hargaPerKg }
-                _hargaInput.value = bawaan + _hargaInput.value
-                _kategoriTerpilih.value = stok.map { it.kategoriId }.toSet()
+                _hargaInput.value = stok.associate { it.kategoriId to it.hargaPerKg }
+                _beratInput.value = emptyMap()
+                _kategoriTerpilih.value = emptySet()
+                _resetTeksBerat.value += 1
                 hitungPreview()
             } catch (e: Exception) {
                 _error.value = e.message
@@ -75,35 +79,53 @@ class PenjualanViewModel(
     }
 
     fun setHarga(kategoriId: Long, harga: Long) {
-        val current = _hargaInput.value.toMutableMap()
-        current[kategoriId] = harga
-        _hargaInput.value = current
+        _hargaInput.value = _hargaInput.value + (kategoriId to harga)
+        hitungPreview()
+    }
+
+    fun jualSemua() {
+        val stok = _stokPerKategori.value
+        _kategoriTerpilih.value = stok.map { it.kategoriId }.toSet()
+        _beratInput.value = stok.associate { it.kategoriId to it.totalBeratGram }
+        _resetTeksBerat.value += 1
+        hitungPreview()
+    }
+
+    fun setBerat(kategoriId: Long, beratGram: Long) {
+        val maksimal = _stokPerKategori.value
+            .firstOrNull { it.kategoriId == kategoriId }?.totalBeratGram ?: 0L
+        _beratInput.value = _beratInput.value + (kategoriId to beratGram.coerceIn(0, maksimal))
         hitungPreview()
     }
 
     private fun hitungPreview() {
-        val terpilih = _stokPerKategori.value
-            .filter { it.kategoriId in _kategoriTerpilih.value }
-        if (terpilih.isEmpty()) { _preview.value = null; return }
-
-        try {
-            _preview.value = manager.hitungPreviewPenjualan(terpilih, _hargaInput.value)
-        } catch (e: Exception) {
-            _preview.value = null
+        viewModelScope.launch {
+            val berat = beratDijual()
+            if (berat.isEmpty()) {
+                _preview.value = null
+                return@launch
+            }
+            try {
+                _preview.value = manager.hitungPreviewPenjualan(berat, _hargaInput.value)
+            } catch (e: Exception) {
+                _preview.value = null
+            }
         }
     }
 
-    fun simpanPenjualan(catatan: String? = null) {
-        val terpilih = _stokPerKategori.value
-            .filter { it.kategoriId in _kategoriTerpilih.value }
+    private fun beratDijual(): Map<Long, Long> =
+        _kategoriTerpilih.value.associateWith { _beratInput.value[it] ?: 0L }
+            .filterValues { it > 0 }
 
+    fun simpanPenjualan(catatan: String? = null) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                manager.simpanPenjualan(terpilih, _hargaInput.value, catatan)
+                manager.simpanPenjualan(beratDijual(), _hargaInput.value, catatan)
                 _isSimpanBerhasil.value = true
                 _error.value = null
                 resetForm()
+                loadStok()
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {
@@ -118,6 +140,7 @@ class PenjualanViewModel(
             try {
                 manager.batalkanPenjualan(id)
                 _error.value = null
+                loadStok()
             } catch (e: Exception) {
                 _error.value = e.message
             } finally {
@@ -137,6 +160,7 @@ class PenjualanViewModel(
     private fun resetForm() {
         _kategoriTerpilih.value = emptySet()
         _hargaInput.value = emptyMap()
+        _beratInput.value = emptyMap()
         _preview.value = null
     }
 

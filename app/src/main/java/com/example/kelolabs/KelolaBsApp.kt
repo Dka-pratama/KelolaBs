@@ -58,12 +58,7 @@ class KelolaBsApp : Application() {
         )
     }
     val laporanRepository by lazy {
-        LaporanRepository(
-            detailSetoranDao = database.detailSetoranDao(),
-            penjualanDao = database.penjualanBsbDao(),
-            alokasiDao = database.alokasiPenjualanDao(),
-            pembagianDao = database.pembagianTahunanDao()
-        )
+        LaporanRepository(database.detailSetoranDao(), database.penjualanBsbDao())
     }
     val pengaturanRepository by lazy {
         PengaturanRepository(database.pengaturanDao())

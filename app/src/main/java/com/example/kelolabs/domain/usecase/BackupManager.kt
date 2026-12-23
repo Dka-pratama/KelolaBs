@@ -1,8 +1,12 @@
 package com.example.kelolabs.domain.usecase
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import androidx.core.content.FileProvider
 import com.example.kelolabs.data.local.BankSampahDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,41 +26,51 @@ class BackupManager(
     private val backupDir: File
         get() = File(context.getExternalFilesDir(null), "backup").apply { mkdirs() }
 
-    fun adaBackup(): Boolean = daftarBackup(PREFIX_BACKUP).isNotEmpty()
-
-    // Salin file database setelah WAL di-checkpoint, supaya hasil backup konsisten.
-    suspend fun backup(): Long = withContext(Dispatchers.IO) {
-        checkpoint()
-        val target = File(backupDir, "$PREFIX_BACKUP${stempel()}.db")
-        salinDbKe(target)
-        rotasi(PREFIX_BACKUP, SIMPAN_BACKUP)
-        target.lastModified()
-    }
-
-    // Ekspor ke lokasi pilihan pengguna (Downloads/Drive) lewat SAF.
+    // Backup ke lokasi pilihan pengguna (Downloads/Drive) lewat SAF, format .kbs.
     suspend fun ekspor(uri: Uri) = withContext(Dispatchers.IO) {
         checkpoint()
-        val temp = File(context.cacheDir, "ekspor_${stempel()}.db")
+        val temp = File(context.cacheDir, "ekspor_${stempel()}.kbs")
         try {
             salinDbKe(temp)
             context.contentResolver.openOutputStream(uri)?.use { out ->
                 temp.inputStream().use { it.copyTo(out) }
             } ?: throw Exception("Tidak bisa menulis ke lokasi yang dipilih")
         } finally {
-            temp.delete()
-            File(temp.path + "-wal").delete()
-            File(temp.path + "-shm").delete()
+            hapusFileDb(temp)
         }
     }
 
-    // Restore dari backup lokal terbaru.
-    suspend fun restore() = withContext(Dispatchers.IO) {
-        val source = daftarBackup(PREFIX_BACKUP).firstOrNull()
-            ?: throw Exception("Belum ada file backup")
-        restoreDariFile(source)
+    // Buat file .kbs di cache lalu kirim ke WhatsApp (fallback: chooser).
+    suspend fun kirimKeWhatsApp() = withContext(Dispatchers.IO) {
+        checkpoint()
+        val file = File(context.cacheDir, "KelolaBS-backup-${stempel()}.kbs")
+        salinDbKe(file)
+        hapusFileDbKecuali(file)
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        withContext(Dispatchers.Main) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Backup KelolaBS")
+                clipData = ClipData.newRawUri("Backup KelolaBS", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(Intent(intent).setPackage("com.whatsapp"))
+            } catch (e: ActivityNotFoundException) {
+                context.startActivity(
+                    Intent.createChooser(intent, "Kirim backup ke WhatsApp")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
     }
 
-    // Restore dari file yang dipilih pengguna (SAF).
+    // Restore dari file .kbs yang dipilih atau dibuka dari luar aplikasi.
     suspend fun restoreDari(uri: Uri) = withContext(Dispatchers.IO) {
         val temp = File(context.cacheDir, "restore_${stempel()}.db")
         try {
@@ -65,7 +79,7 @@ class BackupManager(
             } ?: throw Exception("Tidak bisa membaca file yang dipilih")
             restoreDariFile(temp)
         } finally {
-            temp.delete()
+            hapusFileDb(temp)
         }
     }
 
@@ -139,23 +153,34 @@ class BackupManager(
             .close()
     }
 
-    // Simpan hanya N file terbaru per jenis supaya folder tidak membengkak.
+    // Simpan hanya N file pengaman terbaru supaya folder tidak membengkak.
     private fun rotasi(prefix: String, simpan: Int) {
-        daftarBackup(prefix).drop(simpan).forEach { it.delete() }
+        bakupLama(prefix).drop(simpan).forEach { it.delete() }
     }
 
-    private fun daftarBackup(prefix: String): List<File> =
+    private fun bakupLama(prefix: String): List<File> =
         backupDir.listFiles { f ->
             f.isFile && f.name.startsWith(prefix) && f.extension == "db"
         }?.sortedByDescending { it.lastModified() } ?: emptyList()
+
+    private fun hapusFileDb(file: File) {
+        file.delete()
+        File(file.path + "-wal").delete()
+        File(file.path + "-shm").delete()
+    }
+
+    // File .kbs lama di cache dibersihkan supaya tidak menumpuk setelah dibagikan.
+    private fun hapusFileDbKecuali(file: File) {
+        context.cacheDir.listFiles { f ->
+            f.isFile && f.name.startsWith("KelolaBS-backup-") && f.extension == "kbs" && f != file
+        }?.forEach { it.delete() }
+    }
 
     private fun stempel() =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
     private companion object {
-        const val PREFIX_BACKUP = "kelolabs-"
         const val PREFIX_PENGAMAN = "sebelum_restore-"
-        const val SIMPAN_BACKUP = 5
         const val SIMPAN_PENGAMAN = 3
     }
 }

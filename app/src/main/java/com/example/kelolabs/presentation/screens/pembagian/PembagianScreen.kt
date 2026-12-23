@@ -1,6 +1,5 @@
 package com.example.kelolabs.presentation.screens.pembagian
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,9 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,8 +35,11 @@ import androidx.navigation.NavHostController
 import com.example.kelolabs.data.entity.PembagianDenganNasabah
 import com.example.kelolabs.presentation.components.ConfirmDialog
 import com.example.kelolabs.presentation.components.ContextualHeader
+import com.example.kelolabs.presentation.components.DaftarBaris
 import com.example.kelolabs.presentation.components.ErrorMessage
 import com.example.kelolabs.presentation.components.KartuDaftar
+import com.example.kelolabs.presentation.components.KartuRingkasan
+import com.example.kelolabs.presentation.components.KartuUtama
 import com.example.kelolabs.presentation.components.PilihTahun
 import com.example.kelolabs.presentation.components.StatusPembayaranBadge
 import com.example.kelolabs.presentation.viewmodel.PembagianViewModel
@@ -76,7 +75,6 @@ fun PembagianScreen(
         bayarTarget?.let { viewModel.muatSisaBawaSebelum(it.nasabah.id, tahun) }
     }
 
-    // Isi default ikut sisa bawa yang baru dimuat, tetapi jangan menimpa input user.
     LaunchedEffect(sisaBawaSebelum) {
         val target = bayarTarget ?: return@LaunchedEffect
         val dasar = target.pembagian.jumlahDiterima
@@ -180,35 +178,11 @@ fun PembagianScreen(
 
             preview?.takeIf { it.totalGross > 0L }?.let { p ->
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Total Pendapatan Penjualan $tahun",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                            )
-                            Text(
-                                text = CurrencyFormatter.format(p.totalGross),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                            Text(
-                                text = "Dari $jumlahNasabah nasabah aktif",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                            )
-                        }
-                    }
+                    KartuUtama(
+                        label = "Total Pendapatan Penjualan $tahun",
+                        nilai = CurrencyFormatter.format(p.totalGross),
+                        sub = "Dari $jumlahNasabah nasabah aktif"
+                    )
                 }
 
                 item {
@@ -278,23 +252,19 @@ fun PembagianScreen(
                             pembagianList.sortedByDescending { it.pembagian.jumlahDiterima }
                         }
                         urut.forEachIndexed { index, item ->
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            DaftarBaris(index) {
+                                BarisPembagian(
+                                    item = item,
+                                    beratGram = item.pembagian.totalKontribusi,
+                                    terkunci = periode?.status == "CLOSED",
+                                    onBayar = {
+                                        viewModel.muatSisaBawaSebelum(item.nasabah.id, tahun)
+                                        bayarTarget = item
+                                        jumlahAmbilInput = item.pembagian.jumlahDiterima.toString()
+                                    },
+                                    onBatal = { viewModel.batalkanPembayaran(item.pembagian.id) }
                                 )
                             }
-                            BarisPembagian(
-                                item = item,
-                                beratGram = item.pembagian.totalKontribusi,
-                                terkunci = periode?.status == "CLOSED",
-                                onBayar = {
-                                    viewModel.muatSisaBawaSebelum(item.nasabah.id, tahun)
-                                    bayarTarget = item
-                                    jumlahAmbilInput = item.pembagian.jumlahDiterima.toString()
-                                },
-                                onBatal = { viewModel.batalkanPembayaran(item.pembagian.id) }
-                            )
                         }
                     }
                 }
@@ -325,40 +295,15 @@ private fun KartuPorsi(
     utama: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    KartuRingkasan(
+        label = label,
+        nilai = CurrencyFormatter.format(nilai),
         modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                PilihanBadge(persen, utama)
-            }
-            Text(
-                text = CurrencyFormatter.format(nilai),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (utama) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
+        trailing = { PilihanBadge(persen, utama) },
+        warnaNilai = if (utama) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurface,
+        gayaNilai = MaterialTheme.typography.titleMedium
+    )
 }
 
 @Composable
@@ -393,7 +338,7 @@ private fun BarisPembagian(
     val sisaBawa = if (legacyLunas) 0L else p.sisaBawa
     val nomor = "NSB-" + item.nasabah.id.toString().padStart(3, '0')
     val sub = if (beratGram > 0) {
-        "$nomor • ${WeightFormatter.formatRingkas(beratGram)}"
+        "$nomor • ${WeightFormatter.format(beratGram)}"
     } else {
         nomor
     }
